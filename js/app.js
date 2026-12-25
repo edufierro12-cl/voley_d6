@@ -812,26 +812,6 @@ function cerrarPunto(ganoKey, motivo) {
   fase = 4; actualizarBannerFase(); renderPartido();
 }
 
-function iniciarSiguienteSet() {
-  numSet++; sacaInicioSet = !sacaInicioSet; sacaPalmares = sacaInicioSet; marcaSaquePendiente = true; irADraftPalmares();
-}
-
-function renderSlot(slotObj, zonaNum, esRed, activo, esSacador, eqKey, malus) {
-  const p = slotObj.player, n = calcularNum(p), est = estadoRes(p.res);
-  const enCambio = fase === 4 && eqKey === 'palmares' && cambioPendiente !== null && !slotObj.esLibero;
-  return `<div class="slot ${esRed ? 'red' : ''} ${slotObj.esLibero ? 'libero-slot' : ''} ${activo ? 'activo' : ''} ${esSacador ? 'sacador-slot' : ''} ${enCambio ? 'intercambio' : ''}" data-eq="${eqKey}" data-idx="${slotObj.realIdx}">
-    <div class="zona"><span>Z${zonaNum} ${esRed ? '(Red)' : '(Fondo)'}</span><span>${esSacador ? '🟡 SACA' : (slotObj.esLibero ? '🟢 LÍBERO' : p.rol)}</span></div>
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <div class="nombre">${p.nombre} ${malus ? '<span style="color:#fb923c;">(-1)</span>' : ''}</div>
-      <span style="font-weight:900; font-size:13px; color:${colorNum(n)};">${n}</span>
-    </div>
-    <div style="color:var(--muted);">ATQ ${p.ataque ?? '—'} · BLQ ${p.bloqueo ?? '—'} · REC ${p.recepcion}</div>
-    <div class="res-wrap">
-      <div class="res-bar"><div class="res-fill" style="width:${p.res}%; background:${est.col};"></div></div>
-      <div class="res-txt"><span>${est.txt}${est.pen}</span><span>${p.res}%</span></div>
-    </div>
-  </div>`;
-}
 
 function iniciarSiguienteSet() {
   numSet++; sacaInicioSet = !sacaInicioSet; sacaPalmares = sacaInicioSet; marcaSaquePendiente = true; irADraftPalmares();

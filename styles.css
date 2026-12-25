@@ -1,0 +1,98 @@
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --card: #0f172a; --border: #334155;
+    --accent: #3b82f6; --red: #ef4444; --gold: #f59e0b; --green: #22c55e; --text: #f1f5f9; --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 14px; }
+  h1, h2, h3 { margin: 0 0 6px 0; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; background: var(--panel); padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+  .score { font-size: 18px; font-weight: 800; color: var(--gold); text-align: right; }
+  .badge-team { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 800; font-size: 12px; }
+  .badge-blue { background: #1d4ed8; color: #dbeafe; }
+  .badge-red { background: #b91c1c; color: #fee2e2; }
+  .saque-pill { background: var(--gold); color: #0f172a; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 900; }
+
+  button { background: var(--accent); color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 13px; }
+  button:hover { filter: brightness(1.1); }
+  button:disabled { background: #475569; cursor: not-allowed; opacity: 0.6; }
+  button.sec { background: #334155; }
+  button.go { background: var(--green); color: #052e16; }
+  button.mini { padding: 4px 8px; font-size: 11px; }
+  button.zona-btn { background: #0f172a; border: 2px solid #60a5fa; color: #e2e8f0; padding: 10px 16px; font-size: 13px; }
+  button.zona-btn:hover:not(:disabled) { background: #1e3a8a; }
+
+  .center-screen { background: var(--panel); padding: 28px 20px; border-radius: 12px; border: 1px solid var(--border); text-align: center; max-width: 720px; margin: 28px auto; }
+  .rivales-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 18px 0; text-align: left; }
+  .rival-card { background: #0f172a; border: 2px solid #334155; border-radius: 10px; padding: 12px; cursor: pointer; transition: 0.15s; }
+  .rival-card:hover { border-color: #f59e0b; transform: translateY(-2px); }
+  .rival-card.selected { border-color: var(--green); background: #052e1655; }
+  .rival-ronda { font-size: 10.5px; font-weight: 800; color: var(--gold); text-transform: uppercase; }
+  .rival-nom { font-size: 16px; font-weight: 800; margin: 3px 0; }
+  .rival-desc { font-size: 11.5px; color: var(--muted); }
+  #sorteo-res { font-size: 17px; font-weight: 800; margin: 14px 0; min-height: 26px; color: var(--gold); }
+
+  #draft-screen { display: none; background: var(--panel); padding: 16px; border-radius: 10px; border: 1px solid var(--border); }
+  .draft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 12px 0; max-height: 54vh; overflow-y: auto; padding-right: 4px; }
+  .p-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 12px; cursor: pointer; transition: 0.12s; }
+  .p-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .p-card.selected { border: 2px solid var(--green); background: #052e16; }
+  .p-role { display: inline-block; background: #334155; color: #e2e8f0; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+  .p-role.Armador { background: #7c3aed; }
+  .p-role.Punta { background: #0284c7; }
+  .p-role.Central { background: #d97706; }
+  .p-role.Opuesto { background: #dc2626; }
+  .p-role.Libero { background: #16a34a; }
+  .r5-slots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 12px 0; }
+  .r5-slot { background: #0b1120; border: 1px dashed #64748b; border-radius: 6px; padding: 8px; font-size: 11px; text-align: center; min-height: 52px; }
+  .r5-slot.filled { border-style: solid; border-color: var(--green); }
+
+  #match-screen { display: none; }
+  .fase-banner { background: #172554; border: 2px solid var(--accent); padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .fase-titulo { font-size: 15px; font-weight: 800; color: #93c5fd; }
+  .fase-desc { font-size: 12.5px; color: #dbeafe; margin-top: 2px; }
+  .turno-chip { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; margin-right: 6px; }
+
+  #duelo-panel { display: none; background: #312e81; border: 2px solid #818cf8; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; text-align: center; }
+  #duelo-titulo { font-weight: 800; font-size: 15px; color: #e0e7ff; margin-bottom: 4px; }
+  #duelo-sub { font-size: 12px; color: #c7d2fe; margin-bottom: 10px; }
+  .duelo-btns { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+  .board { display: grid; grid-template-columns: 1.55fr 1fr; gap: 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .court-wrap { display: flex; flex-direction: column; gap: 7px; }
+  .court-label { font-size: 12px; font-weight: 800; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .net { height: 6px; background: repeating-linear-gradient(90deg, #f59e0b 0 12px, #0f172a 12px 18px); border-radius: 3px; margin: 4px 0; }
+  .cancha { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .slot { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 11.5px; }
+  .slot.red { border-color: #f59e0b55; }
+  .slot.libero-slot { border: 2px solid #22c55e; background: #052e1655; }
+  .slot.activo { border: 2px solid #38bdf8; box-shadow: 0 0 8px #38bdf855; }
+  .slot.sacador-slot { border: 2px solid var(--gold); box-shadow: 0 0 8px #f59e0b66; }
+  .slot.intercambio { border: 2px dashed #22c55e; cursor: pointer; }
+  .zona { font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; }
+  .nombre { font-weight: 700; font-size: 12.5px; margin: 2px 0; }
+  .pasiva-tag { font-size: 10px; color: #fbbf24; margin-top: 4px; line-height: 1.25; }
+
+  .res-wrap { margin-top: 5px; }
+  .res-bar { height: 6px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+  .res-fill { height: 100%; border-radius: 999px; transition: width 0.25s; }
+  .res-txt { font-size: 9.5px; color: var(--muted); display: flex; justify-content: space-between; margin-top: 2px; }
+
+  .banca-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
+  .banca-pill { background: #0b1120; border: 1px solid var(--green); color: #bbf7d0; padding: 4px 8px; border-radius: 6px; font-size: 11px; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .banca-pill.suplente { border-color: #60a5fa; color: #dbeafe; }
+
+  .mazo-stats { display: flex; gap: 8px; font-size: 11px; color: var(--muted); margin: 4px 0 6px 0; }
+  .mazo-pill { background: #0b1120; border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px; }
+
+  .mano { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .carta { position: relative; background: #172554; border: 1px solid #475569; border-radius: 8px; padding: 8px; width: 138px; font-size: 11px; cursor: pointer; transition: 0.12s; }
+  .carta.usable { border: 2px solid #38bdf8; box-shadow: 0 0 8px #38bdf844; background: #1e3a8a; }
+  .carta.no-usable { opacity: 0.45; }
+  .carta.activa { border: 2px solid var(--green); background: #14532d; opacity: 1; }
+  .carta .ctipo { font-size: 9.5px; font-weight: 800; color: #93c5fd; text-transform: uppercase; }
+  .carta .badge-nueva { display: inline-block; background: #f59e0b; color: #0f172a; font-size: 8.5px; font-weight: 900; padding: 1px 4px; border-radius: 3px; margin-left: 4px; }
+  .carta .btn-descartar { position: absolute; top: 4px; right: 4px; background: #7f1d1d; color: #fecaca; border: none; border-radius: 4px; font-size: 10px; padding: 1px 5px; cursor: pointer; font-weight: 800; }
+  .carta .btn-descartar:hover { background: #dc2626; color: white; }
+
+  #log { background: #020617; border: 1px solid var(--border); border-radius: 8px; padding: 10px; height: 220px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 11.5px; line-height: 1.5; margin-top: 10px; }

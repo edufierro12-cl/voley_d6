@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Vóley d6 — v16.2 (Liga de Quilicura · IA Real)</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>🏐 Vóley d6 — <span style="color:#60a5fa;">Palmares</span> · Liga de Quilicura</h1>
+    <div style="font-size:11.5px; color:var(--muted);">v16.2: ACE ≥ +4 · Marca saque Z1 → Posiciones naturales · Espejito real · 10/5/15</div>
+  </div>
+  <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+    <span class="saque-pill" id="sacador-top">Saca: —</span>
+    <div class="score" id="score-top">Elige tu rival</div>
+  </div>
+</div>
+
+<!-- PANTALLA 0: LIGA DE QUILICURA + SORTEO -->
+<div id="sorteo-screen" class="center-screen">
+  <h2>🏆 Modo Historia — Liga de Quilicura</h2>
+  <p style="color:var(--muted); font-size:13px;">Elige tu partido (todo se resuelve con <b>1d6 + stats + cansancio + cartas</b>):</p>
+  <div class="rivales-grid" id="rivales-grid"></div>
+  <div style="margin-top:12px;">
+    <button class="go" id="btn-sortear" disabled>🎲 Sortear quién saca</button>
+  </div>
+  <div id="sorteo-res"></div>
+  <button id="btn-ir-draft" disabled>▶ Elegir formación de Palmares</button>
+</div>
+
+<!-- PANTALLA ENTRE SETS / FIN DE PARTIDO -->
+<div id="set-screen" class="center-screen" style="display:none;">
+  <h2 id="set-titulo">FIN DEL SET</h2>
+  <p id="set-desc" style="color:var(--muted); font-size:13px;"></p>
+  <div id="set-res" style="font-size:22px; font-weight:800; color:var(--gold); margin:16px 0;"></div>
+  <button class="go" id="btn-set-accion">▶ Elegir formación para el siguiente set</button>
+</div>
+
+<!-- PANTALLA 1: DRAFT DE PALMARES -->
+<div id="draft-screen">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <div>
+      <strong id="draft-titulo">Elige los 6 titulares de Palmares (Z1 a Z6)</strong>
+      <div style="font-size:12px; color:var(--muted);">La IA arma automáticamente al rival. Los jugadores mantienen su Resistencia (+25 al cambiar de set).</div>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button class="sec" id="btn-auto-draft">⚡ Llenar R5 Automático</button>
+      <button class="sec" id="btn-reset-draft">↺ Limpiar</button>
+      <button class="go" id="btn-confirmar-draft" disabled>▶ Confirmar Palmares e iniciar</button>
+    </div>
+  </div>
+  <div class="r5-slots" id="r5-slots"></div>
+  <div class="draft-grid" id="draft-grid"></div>
+</div>
+
+<!-- PANTALLA 2: PARTIDO -->
+<div id="match-screen">
+  <div class="fase-banner">
+    <div>
+      <div class="fase-titulo" id="fase-titulo">FASE 0</div>
+      <div class="fase-desc" id="fase-desc">—</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="go" id="btn-fase">▶ Pasar al Saque</button>
+      <button class="sec" id="btn-reload">↺ Volver a Liga</button>
+    </div>
+  </div>
+
+  <!-- DUELO SECRETO FASE 2 -->
+  <div id="duelo-panel">
+    <div id="duelo-titulo">DUELO EN LA RED</div>
+    <div id="duelo-sub">—</div>
+    <div class="duelo-btns" id="duelo-btns"></div>
+  </div>
+
+  <div class="board">
+    <div class="panel court-wrap">
+      <div class="court-label">
+        <span><span class="badge-team badge-red" id="nv-badge">RIVAL</span> <span id="nv-modo" style="font-size:10px; color:#fbbf24;"></span></span>
+        <span id="nv-info">Química: 75 | Sacando: No</span>
+      </div>
+      <div class="cancha" id="nv-fondo"></div>
+      <div class="cancha" id="nv-red"></div>
+      <div class="banca-row" id="nv-banca"></div>
+
+      <div class="net" title="RED"></div>
+
+      <div class="court-label">
+        <span><span class="badge-team badge-blue">PALMARES</span> <span id="pal-modo" style="font-size:10px; color:#fbbf24;"></span></span>
+        <span id="pal-info">Química: 82 | Sacando: Sí</span>
+      </div>
+      <div class="cancha" id="pal-red"></div>
+      <div class="cancha" id="pal-fondo"></div>
+      <div class="banca-row" id="pal-banca"></div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+        <strong id="mano-titulo">Mano de Palmares</strong>
+      </div>
+      <div class="mazo-stats" id="mazo-stats"></div>
+      <div style="font-size:11px; color:var(--muted); margin-top:2px;">Prep solo en <b>Fase 0</b>. Descartar (<b>×</b>) solo en <b>1er turno del punto</b> (7 iniciales).</div>
+      <div class="mano" id="mano"></div>
+
+      <strong style="display:block; margin-top:14px;">Registro de Jugadas (d6)</strong>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

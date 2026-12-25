@@ -907,5 +907,12 @@ document.getElementById('btn-fase').addEventListener('click', avanzarFase);
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
 document.getElementById('btn-set-accion').addEventListener('click', iniciarSiguienteSet);
 
+document.getElementById('btn-modo-editor')?.addEventListener('click', toggleModoEditor);
+document.getElementById('btn-reset-progreso')?.addEventListener('click', () => {
+  if (confirm('¿Reiniciar todas las ligas y mejoras de Palmares?')) {
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  }
+});
 renderLigas();
 renderRivales();

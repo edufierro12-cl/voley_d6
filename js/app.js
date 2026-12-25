@@ -761,25 +761,31 @@ function cerrarPunto(ganoKey, motivo) {
     document.getElementById('set-screen').style.display = 'block';
     const btn = document.getElementById('btn-set-accion');
   if (gano.sets >= 2) {
-        let descFinal = `Liga de Quilicura — ${rivalActual.ronda}`;
-        if (ganoKey === 'palmares') {
-          if (modoAmistoso) {
-            const m = aplicarMejoraAmistoso();
-            descFinal = `Amistoso completado (sin ascenso). +1 en ${m.stat} para: ${m.jugadores.join(', ')}.`;
-          } else {
-            if (!progreso.rivalesGanados.includes(rivalActual.id)) {
-              progreso.rivalesGanados.push(rivalActual.id);
-            }
-            guardarProgreso();
-            descFinal = `Victoria oficial contra ${rivalActual.nombre}. Ya disponible en Amistosos.`;
+      let descFinal = `Liga de Quilicura — ${rivalActual.ronda}`;
+      let mejorasTexto = '';
+
+      if (ganoKey === 'palmares') {
+        if (modoAmistoso) {
+          const m = aplicarMejoraAmistoso();
+          descFinal = `Amistoso completado (sin ascenso).`;
+          mejorasTexto = `+1 en ${m.stat} para: ${m.jugadores.join(', ')}.`;
+        } else {
+          if (!progreso.rivalesGanados.includes(rivalActual.id)) {
+            progreso.rivalesGanados.push(rivalActual.id);
           }
+          guardarProgreso();
+          descFinal = `Victoria oficial contra ${rivalActual.nombre}. Ya disponible en Amistosos.`;
         }
+      }
 
       document.getElementById('set-titulo').innerText = ganoKey === 'palmares'
         ? `🏆 ¡PALMARES VENCE A ${rivalActual.nombre.toUpperCase()}!`
         : `💔 ${rivalActual.nombre.toUpperCase()} GANA EL PARTIDO`;
       document.getElementById('set-desc').innerText = descFinal;
       document.getElementById('set-res').innerText = `Palmares ${eqData.palmares.sets} — ${eqData.rival.sets} ${rivalActual.nombre}`;
+      const mejEl = document.getElementById('set-mejoras');
+      if (mejEl) mejEl.innerText = mejorasTexto;
+
       btn.innerText = '↺ Volver a Liga de Quilicura';
       btn.onclick = () => location.reload();
     }
@@ -909,6 +915,59 @@ document.getElementById('btn-fase').addEventListener('click', avanzarFase);
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
 document.getElementById('btn-set-accion').addEventListener('click', iniciarSiguienteSet);
 document.getElementById('btn-amistosos')?.addEventListener('click', abrirSelectorAmistosos);
+
+let modoEditor = false;
+
+function renderUltimasMejoras() {
+  const el = document.getElementById('ultimas-mejoras');
+  if (!el) return;
+  const m = progreso.ultimaMejora;
+  if (!m) {
+    el.innerHTML = '<span style="color:var(--muted); font-size:12px;">Sin mejoras recientes. Gana un amistoso para subir stats de entrenamiento.</span>';
+    return;
+  }
+  el.innerHTML = `<strong style="font-size:12px;">📈 Última mejora (${m.tipo}):</strong> <span style="font-size:12px; color:#86efac;">+1 en ${m.stat} a ${m.jugadores.join(', ')}</span>`;
+}
+
+function renderPlantelInicio() {
+  const cont = document.getElementById('plantel-inicio');
+  if (!cont) return;
+  cont.innerHTML = poolPalmares.map(p => {
+    const n = calcularNum(p);
+    return `<div class="p-card">
+      <div style="display:flex; justify-content:space-between;">
+        <span class="p-role ${p.rol}">${p.rol}</span>
+        <b style="color:${colorNum(n)};">${n}</b>
+      </div>
+      <div style="font-weight:800; margin-top:4px;">${p.nombre}</div>
+      <div style="color:var(--muted); font-size:11px;">ATQ ${p.ataque ?? '—'} · BLQ ${p.bloqueo ?? '—'} · REC ${p.recepcion}</div>
+      <div class="pasiva-tag">★ ${p.pasiva}</div>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('btn-modo-editor')?.addEventListener('click', (e) => {
+  modoEditor = !modoEditor;
+  e.currentTarget.innerText = `🛠️ Modo Editor: ${modoEditor ? 'ON' : 'OFF'}`;
+  if (document.getElementById('amistosos-panel')?.style.display === 'block') {
+    renderAmistosos();
+  }
+});
+
+document.getElementById('btn-toggle-plantel')?.addEventListener('click', () => {
+  const cont = document.getElementById('plantel-inicio');
+  if (!cont) return;
+  const mostrar = cont.style.display !== 'grid';
+  cont.style.display = mostrar ? 'grid' : 'none';
+  if (mostrar) renderPlantelInicio();
+});
+
+document.getElementById('btn-reset-progreso')?.addEventListener('click', () => {
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+});
+
+renderUltimasMejoras();
 
 renderRivales();
 ```[cite: 7]

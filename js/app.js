@@ -758,6 +758,7 @@ function cerrarPunto(ganoKey, motivo) {
             const n = { quilicura: 3, sanbernardo: 1, a3: 2, a2: 2, a1: 2 }[ligaActual.id];
             subirStats(['saque', 'recepcion', 'armado', 'ataque', 'bloqueo', 'defensa'], n);
             progreso.rivalesGanados.push(rivalActual.id);
+            progreso.ultimaMejora = { tipo: 'Campeonato', n, stat: 'todos los stats', jugadores: seleccionados.map(p => p.nombre) };
             mejorasTexto = `Premio: +${n} en todos los stats de tus titulares.`;
           }
           guardarProgreso();
@@ -883,8 +884,8 @@ function renderUltimasMejoras() {
   if (!el) return;
   const m = progreso.ultimaMejora;
   el.innerHTML = m
-    ? `<strong style="font-size:12px;">📈 Última mejora (${m.tipo}):</strong> <span style="font-size:12px; color:#86efac;">+2 en ${m.stat} a ${m.jugadores.join(', ')}</span>`
-    : '<span style="color:var(--muted); font-size:12px;">Sin mejoras recientes. Gana un amistoso para subir stats de entrenamiento.</span>';
+    ? `<strong style="font-size:12px;">📈 Última mejora (${m.tipo}):</strong> <span style="font-size:12px; color:#86efac;">+${m.n ?? 2} en ${m.stat} a ${m.jugadores.join(', ')}</span>`
+    : '<span style="color:var(--muted); font-size:12px;">Sin mejoras recientes. Gana un partido para subir stats.</span>';
 }
 
 function renderPlantelInicio() {

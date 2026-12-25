@@ -44,16 +44,22 @@ function guardarProgreso() {
   }
 }
 
+function subirStats(stats, n) {
+  seleccionados.forEach(t => {
+    const p = poolPalmares.find(x => x.id === t.id);
+    progreso.mejoras[p.id] ??= {};
+    stats.forEach(s => {
+      const sube = Math.min(n, 99 - p[s]);
+      p[s] += sube;
+      progreso.mejoras[p.id][s] = (progreso.mejoras[p.id][s] || 0) + sube;
+    });
+  });
+}
+
 function aplicarMejoraAmistoso() {
   const stat = azar(['ataque', 'bloqueo', 'recepcion', 'saque', 'defensa']);
-  const candidatos = poolPalmares.filter(p => p.rol !== 'Libero' && typeof p[stat] === 'number' && p[stat] < 99);
-  const elegidos = barajar(candidatos).slice(0, 2);
-  elegidos.forEach(p => {
-    p[stat] += 1;
-    progreso.mejoras[p.id] ??= {};
-    progreso.mejoras[p.id][stat] = (progreso.mejoras[p.id][stat] || 0) + 1;
-  });
-  const mejora = { tipo: 'Amistoso', stat, jugadores: elegidos.map(p => p.nombre) };
+  subirStats([stat], 2);
+  const mejora = { tipo: 'Amistoso', stat, jugadores: seleccionados.map(p => p.nombre) };
   progreso.ultimaMejora = mejora;
   guardarProgreso();
   return mejora;
@@ -746,9 +752,14 @@ function cerrarPunto(ganoKey, motivo) {
         if (modoAmistoso) {
           const m = aplicarMejoraAmistoso();
           descFinal = 'Amistoso completado (sin ascenso).';
-          mejorasTexto = `+1 en ${m.stat} para: ${m.jugadores.join(', ')}.`;
+          mejorasTexto = `+2 en ${m.stat} para: ${m.jugadores.join(', ')}.`;
         } else {
-          if (!progreso.rivalesGanados.includes(rivalActual.id)) progreso.rivalesGanados.push(rivalActual.id);
+          if (!progreso.rivalesGanados.includes(rivalActual.id)) {
+            const n = { quilicura: 3, sanbernardo: 1, a3: 2, a2: 2, a1: 2 }[ligaActual.id];
+            subirStats(['saque', 'recepcion', 'armado', 'ataque', 'bloqueo', 'defensa'], n);
+            progreso.rivalesGanados.push(rivalActual.id);
+            mejorasTexto = `Premio: +${n} en todos los stats de tus titulares.`;
+          }
           guardarProgreso();
           descFinal = `Victoria oficial contra ${rivalActual.nombre}. Ya disponible en Amistosos.`;
         }
@@ -872,7 +883,7 @@ function renderUltimasMejoras() {
   if (!el) return;
   const m = progreso.ultimaMejora;
   el.innerHTML = m
-    ? `<strong style="font-size:12px;">📈 Última mejora (${m.tipo}):</strong> <span style="font-size:12px; color:#86efac;">+1 en ${m.stat} a ${m.jugadores.join(', ')}</span>`
+    ? `<strong style="font-size:12px;">📈 Última mejora (${m.tipo}):</strong> <span style="font-size:12px; color:#86efac;">+2 en ${m.stat} a ${m.jugadores.join(', ')}</span>`
     : '<span style="color:var(--muted); font-size:12px;">Sin mejoras recientes. Gana un amistoso para subir stats de entrenamiento.</span>';
 }
 

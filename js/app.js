@@ -1,120 +1,5 @@
-import { COSTOS, MAX_MANO, LIGAS, rolesR5, poolPalmaresBase, poolRivalBase, cartasBase } from './datos.js';
+import { COSTOS, MAX_MANO, RIVALES_QUILICURA, rolesR5, poolPalmares, poolRivalBase, cartasBase } from './datos.js';
 import { mod, d6, azar, barajar, clamp, penRes, estadoRes, recuperarRes, zonaEspejo, calcularNum, colorNum, rotarEquipo, obtenerReceptores, calcularMalusArmadorEn1Recepcion } from './motor.js';
-
-const STORAGE_KEY = 'voley_d6_progreso_v1';
-let modoEditor = false; // Solo para ti: desbloquea todas las ligas y partidos
-
-function cargarProgreso() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {}
-  return {
-    ligasDesbloqueadas: ['quilicura'],
-    rivalesGanados: [],
-    mejoras: {} // { p1: { armado: 2, defensa: 1 }, ... }
-  };
-}
-let progreso = cargarProgreso();
-function guardarProgreso() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(progreso));
-}
-
-// Reconstruye poolPalmares aplicando las mejoras ganadas en partidos anteriores
-function construirPoolPalmares() {
-  return poolPalmaresBase.map(p => {
-    const m = progreso.mejoras[p.id] || {};
-    return {
-      ...p,
-      saque: p.saque === null ? null : clamp(p.saque + (m.saque || 0), 40, 99),
-      recepcion: clamp(p.recepcion + (m.recepcion || 0), 40, 99),
-      armado: clamp(p.armado + (m.armado || 0), 40, 99),
-      ataque: p.ataque === null ? null : clamp(p.ataque + (m.ataque || 0), 40, 99),
-      bloqueo: p.bloqueo === null ? null : clamp(p.bloqueo + (m.bloqueo || 0), 40, 99),
-      defensa: clamp(p.defensa + (m.defensa || 0), 40, 99),
-      res: 100
-    };
-  });
-}
-let poolPalmares = construirPoolPalmares();
-let ligaActual = LIGAS[0];
-
-// Sube +1 en 2 stats clave por jugador al ganar un partido
-function aplicarMejorasPostVictoria() {
-  const clavesPorRol = {
-    Armador: ['armado', 'defensa', 'saque'],
-    Punta:   ['ataque', 'recepcion', 'defensa', 'saque'],
-    Central: ['bloqueo', 'ataque', 'saque'],
-    Opuesto: ['ataque', 'saque', 'bloqueo'],
-    Libero:  ['recepcion', 'defensa', 'armado']
-  };
-  poolPalmaresBase.forEach(p => {
-    if (!progreso.mejoras[p.id]) progreso.mejoras[p.id] = {};
-    const stats = barajar(clavesPorRol[p.rol]).slice(0, 2);
-    stats.forEach(st => {
-      progreso.mejoras[p.id][st] = (progreso.mejoras[p.id][st] || 0) + 1;
-    });
-  });
-  poolPalmares = construirPoolPalmares();
-  guardarProgreso();
-}
-
-function toggleModoEditor() {
-  modoEditor = !modoEditor;
-  const btn = document.getElementById('btn-modo-editor');
-  if (btn) {
-    btn.innerText = modoEditor ? '🛠️ Modo Editor: ON (Todo libre)' : '🛠️ Modo Editor: OFF';
-    btn.style.background = modoEditor ? '#f59e0b' : '#334155';
-    btn.style.color = modoEditor ? '#0f172a' : '#fbbf24';
-  }
-  renderLigas();
-  renderRivales();
-}
-
-function renderLigas() {
-  const bar = document.getElementById('ligas-bar');
-  bar.innerHTML = LIGAS.map(l => {
-    const unlocked = modoEditor || progreso.ligasDesbloqueadas.includes(l.id);
-    const active = ligaActual.id === l.id;
-    return `<button class="liga-btn ${active ? 'active' : ''} ${!unlocked ? 'locked' : ''}" data-lid="${l.id}" ${!unlocked ? 'disabled' : ''}>
-      ${unlocked ? '🏆' : '🔒'} ${l.nombre}
-    </button>`;
-  }).join('');
-  bar.querySelectorAll('.liga-btn:not(:disabled)').forEach(btn => {
-    btn.addEventListener('click', () => {
-      ligaActual = LIGAS.find(x => x.id === btn.dataset.lid);
-      rivalActual = null;
-      document.getElementById('liga-top-nombre').innerText = ligaActual.nombre;
-      document.getElementById('btn-sortear').disabled = true;
-      document.getElementById('btn-ir-draft').disabled = true;
-      document.getElementById('sorteo-res').innerText = '';
-      renderLigas();
-      renderRivales();
-    });
-  });
-}
-
-function renderRivales() {
-  const grid = document.getElementById('rivales-grid');
-  grid.innerHTML = ligaActual.rivales.map((r, i) => {
-    const ganado = progreso.rivalesGanados.includes(r.id);
-    const prevGanado = i === 0 || progreso.rivalesGanados.includes(ligaActual.rivales[i - 1].id);
-    const unlocked = modoEditor || prevGanado;
-    const sel = rivalActual && rivalActual.id === r.id;
-    return `<div class="rival-card ${sel ? 'selected' : ''} ${!unlocked ? 'locked' : ''} ${ganado ? 'ganado' : ''}" data-id="${r.id}" data-unlocked="${unlocked}">
-      <div class="rival-ronda">${r.ronda} · ${ganado ? '✅ GANADO' : (unlocked ? 'DISPONIBLE' : '🔒 BLOQUEADO')}</div>
-      <div class="rival-nom">${r.nombre}</div>
-      <div class="rival-desc">${r.desc}</div>
-      <div style="font-size:10.5px; color:#93c5fd; margin-top:6px;">Lectura bloqueo: ${Math.round(r.probBloqueoInteligente*100)}% · Cartas: ${Math.round(r.probUsarCarta*100)}%</div>
-    </div>`;
-  }).join('');
-  grid.querySelectorAll('.rival-card').forEach(el => {
-    if (el.dataset.unlocked === 'true') {
-      el.addEventListener('click', () => seleccionarRival(el.dataset.id));
-    }
-  });
-}
-
 
 let rivalActual = null;
 let poolRivalActual = [];
@@ -211,9 +96,23 @@ function recargarMano(eq) {
 }
 function mandarADescarte(eq, c) { eq.descartes.push({ ...c, descartable: true }); }
 
+function renderRivales() {
+  const grid = document.getElementById('rivales-grid');
+  grid.innerHTML = RIVALES_QUILICURA.map(r => `
+    <div class="rival-card ${rivalActual && rivalActual.id===r.id ? 'selected' : ''}" data-id="${r.id}">
+      <div class="rival-ronda">${r.ronda} · Liga de Quilicura</div>
+      <div class="rival-nom">${r.nombre}</div>
+      <div class="rival-desc">${r.desc}</div>
+      <div style="font-size:10.5px; color:#93c5fd; margin-top:6px;">Lectura bloqueo: ${Math.round(r.probBloqueoInteligente*100)}% · Uso cartas: ${Math.round(r.probUsarCarta*100)}%</div>
+    </div>
+  `).join('');
+  grid.querySelectorAll('.rival-card').forEach(el => {
+    el.addEventListener('click', () => seleccionarRival(el.dataset.id));
+  });
+}
 
 function seleccionarRival(id) {
-  rivalActual = ligaActual.rivales.find(r => r.id === id);
+  rivalActual = RIVALES_QUILICURA.find(r => r.id === id);
   poolRivalActual = construirPoolRival(rivalActual);
   poolRivalActual.forEach(p => { resGlobal[p.id] = 100; });
   eqData.rival.nombre = rivalActual.nombre;
@@ -739,8 +638,7 @@ function cerrarPunto(ganoKey, motivo) {
   const sacabaKey = sacaPalmares ? 'palmares' : 'rival';
   const gano = eqData[ganoKey];
   gano.pts++;
-  eqData.palmares.modoNatural = false;
-  eqData.rival.modoNatural = false;
+  eqData.palmares.modoNatural = false; eqData.rival.modoNatural = false;
   ctxPunto.atqKey = null;
   log(`<b style="color:${ganoKey==='palmares'?'#60a5fa':'#f87171'}">✔ Punto para ${gano.nombre} (${motivo}) · Set ${numSet}: ${eqData.palmares.pts}-${eqData.rival.pts}</b>`);
   ['palmares', 'rival'].forEach(k => {
@@ -748,48 +646,20 @@ function cerrarPunto(ganoKey, motivo) {
     recuperarRes(eqData[k].libero, COSTOS.bancaDescanso);
   });
 
-  const palPts = eqData.palmares.pts;
-  const rivPts = eqData.rival.pts;
-  const metaPts = rivalActual.ronda === 'Final' ? ligaActual.puntosFinal : ligaActual.puntosSet;
-
-  if ((palPts >= metaPts || rivPts >= metaPts) && Math.abs(palPts - rivPts) >= 2) {
+  const palPts = eqData.palmares.pts, rivPts = eqData.rival.pts;
+  if ((palPts >= 7 || rivPts >= 7) && Math.abs(palPts - rivPts) >= 2) {
     gano.sets++;
-    ['palmares', 'rival'].forEach(k => [...eqData[k].cancha, ...eqData[k].banca, ...eqData[k].pila].forEach(p => {
-      if (p.rol !== 'Libero') resGlobal[p.id] = p.res;
-    }));
-    [...poolPalmares, ...poolRivalActual].forEach(p => {
-      if (p.rol !== 'Libero') resGlobal[p.id] = Math.min(100, resGlobal[p.id] + 25);
-    });
+    ['palmares', 'rival'].forEach(k => [...eqData[k].cancha, ...eqData[k].banca, ...eqData[k].pila].forEach(p => { if (p.rol !== 'Libero') resGlobal[p.id] = p.res; }));
+    [...poolPalmares, ...poolRivalActual].forEach(p => { if (p.rol !== 'Libero') resGlobal[p.id] = Math.min(100, resGlobal[p.id] + 25); });
 
     document.getElementById('match-screen').style.display = 'none';
     document.getElementById('set-screen').style.display = 'block';
     const btn = document.getElementById('btn-set-accion');
-    const mejorasEl = document.getElementById('set-mejoras');
-    if (mejorasEl) mejorasEl.innerText = '';
-
-    if (gano.sets >= ligaActual.setsParaGanar) {
-      document.getElementById('set-titulo').innerText = ganoKey === 'palmares'
-        ? `🏆 ¡PALMARES VENCE A ${rivalActual.nombre.toUpperCase()}!`
-        : `💔 ${rivalActual.nombre.toUpperCase()} GANA EL PARTIDO`;
-      document.getElementById('set-desc').innerText = `${ligaActual.nombre} — ${rivalActual.ronda}`;
+    if (gano.sets >= 2) {
+      document.getElementById('set-titulo').innerText = ganoKey === 'palmares' ? `🏆 ¡PALMARES VENCE A ${rivalActual.nombre.toUpperCase()}!` : `💔 ${rivalActual.nombre.toUpperCase()} GANA EL PARTIDO`;
+      document.getElementById('set-desc').innerText = `Liga de Quilicura — ${rivalActual.ronda}`;
       document.getElementById('set-res').innerText = `Palmares ${eqData.palmares.sets} — ${eqData.rival.sets} ${rivalActual.nombre}`;
-
-      if (ganoKey === 'palmares') {
-        if (!progreso.rivalesGanados.includes(rivalActual.id)) {
-          progreso.rivalesGanados.push(rivalActual.id);
-        }
-        if (rivalActual.ronda === 'Final') {
-          const idxLiga = LIGAS.findIndex(l => l.id === ligaActual.id);
-          const sig = LIGAS[idxLiga + 1];
-          if (sig && !progreso.ligasDesbloqueadas.includes(sig.id)) {
-            progreso.ligasDesbloqueadas.push(sig.id);
-          }
-        }
-        aplicarMejorasPostVictoria();
-        if (mejorasEl) mejorasEl.innerText = '📈 ¡Todo el plantel de Palmares mejoró +1 en 2 fundamentos!';
-      }
-
-      btn.innerText = '↺ Volver a Ligas';
+      btn.innerText = '↺ Volver a Liga de Quilicura';
       btn.onclick = () => location.reload();
     } else {
       document.getElementById('set-titulo').innerText = `✅ SET ${numSet} PARA ${gano.nombre.toUpperCase()} (${palPts}-${rivPts})`;
@@ -798,8 +668,7 @@ function cerrarPunto(ganoKey, motivo) {
       btn.innerText = '▶ Elegir formación para el siguiente set';
       btn.onclick = iniciarSiguienteSet;
     }
-    renderPartido();
-    return;
+    renderPartido(); return;
   }
 
   if (ganoKey !== sacabaKey) {
@@ -813,7 +682,6 @@ function cerrarPunto(ganoKey, motivo) {
   iaRevisarCambios();
   fase = 4; actualizarBannerFase(); renderPartido();
 }
-
 
 function iniciarSiguienteSet() {
   numSet++; sacaInicioSet = !sacaInicioSet; sacaPalmares = sacaInicioSet; marcaSaquePendiente = true; irADraftPalmares();
@@ -909,18 +777,5 @@ document.getElementById('btn-fase').addEventListener('click', avanzarFase);
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
 document.getElementById('btn-set-accion').addEventListener('click', iniciarSiguienteSet);
 
-document.getElementById('btn-modo-editor')?.addEventListener('click', toggleModoEditor);
-document.getElementById('btn-reset-progreso')?.addEventListener('click', () => {
-  if (confirm('¿Reiniciar todas las ligas y mejoras de Palmares?')) {
-    localStorage.removeItem(STORAGE_KEY);
-    location.reload();
-  }
-});
-
-const btnModoEditor = document.getElementById('btn-modo-editor');
-if (btnModoEditor) {
-  btnModoEditor.addEventListener('click', toggleModoEditor);
-}
-
-renderLigas();
 renderRivales();
+```[cite: 7]

@@ -1,57 +1,55 @@
 import { COSTOS, MAX_MANO, RIVALES_QUILICURA, rolesR5, poolPalmares, poolRivalBase, cartasBase } from './datos.js';
 import { mod, d6, azar, barajar, clamp, penRes, estadoRes, recuperarRes, zonaEspejo, calcularNum, colorNum, rotarEquipo, obtenerReceptores, calcularMalusArmadorEn1Recepcion } from './motor.js';
 
-const STORAGE_KEY = 'voley_d6_progreso_v1';
+const STORAGE_KEY = 'voley_d6_palmares_progreso_v1';
 
 let rivalActual = null;
 let poolRivalActual = [];
 let modoAmistoso = false;
-let progreso = cargarProgreso();
-
+let modoEditor = false;
 const resGlobal = {};
 poolPalmares.forEach(p => { resGlobal[p.id] = 100; });
-
-const mejorasAplicadas = new Set();
-function aplicarMejorasGuardadas() {
-  poolPalmares.forEach(p => {
-    if (mejorasAplicadas.has(p.id)) return;
-    const m = progreso.mejorasStat?.[p.id];
-    if (!m) return;
-    Object.entries(m).forEach(([stat, inc]) => {
-      if (typeof p[stat] === 'number' && typeof inc === 'number') {
-        p[stat] = clamp(p[stat] + inc, 45, 99);
-      }
-    });
-    mejorasAplicadas.add(p.id);
-  });
-}
-aplicarMejorasGuardadas();
 
 function cargarProgreso() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        rivalesGanados: Array.isArray(parsed.rivalesGanados) ? parsed.rivalesGanados : [],
-        mejorasStat: parsed.mejorasStat && typeof parsed.mejorasStat === 'object' ? parsed.mejorasStat : {},
-        ultimaMejora: parsed.ultimaMejora || null
-      };
-    }
-  } catch {}
-  return { rivalesGanados: [], mejorasStat: {}, ultimaMejora: null };
+    if (!raw) return { rivalesGanados: [], ultimaMejora: null };
+    const parsed = JSON.parse(raw);
+    return {
+      rivalesGanados: Array.isArray(parsed.rivalesGanados) ? parsed.rivalesGanados : [],
+      ultimaMejora: parsed.ultimaMejora || null
+    };
+  } catch {
+    return { rivalesGanados: [], ultimaMejora: null };
+  }
 }
+
+let progreso = cargarProgreso();
 
 function guardarProgreso() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progreso)); } catch {}
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(progreso));
+  } catch {
+    // Ignorar errores de almacenamiento local
+  }
 }
 
-function bonoQuimica(eq) {
-  const q = Number.isFinite(eq?.quimica) ? eq.quimica : 75;
-  if (q >= 90) return 2;
-  if (q >= 80) return 1;
-  if (q < 60) return -1;
-  return 0;
+function aplicarMejoraAmistoso() {
+  const stats = ['ataque', 'bloqueo', 'recepcion', 'saque', 'defensa'];
+  const stat = azar(stats);
+  const candidatos = poolPalmares.filter(p => p.rol !== 'Libero' && typeof p[stat] === 'number');
+  const elegidos = barajar(candidatos).slice(0, 2);
+  elegidos.forEach(p => {
+    p[stat] = Math.min(99, p[stat] + 1);
+  });
+  const mejora = {
+    tipo: 'Amistoso',
+    stat,
+    jugadores: elegidos.map(p => p.nombre)
+  };
+  progreso.ultimaMejora = mejora;
+  guardarProgreso();
+  return mejora;
 }
 
 function construirPoolRival(rival) {
@@ -66,9 +64,12 @@ function construirPoolRival(rival) {
     res: 100
   }));
 }
+
 function crearMazoTriple() {
   const mazo = [];
-  cartasBase.forEach(c => { for (let i = 0; i < 3; i++) mazo.push({ ...c, descartable: true }); });
+  cartasBase.forEach(c => {
+    for (let i = 0; i < 3; i++) mazo.push({ ...c, descartable: true });
+  });
   return barajar(mazo);
 }
 
@@ -145,23 +146,43 @@ function mandarADescarte(eq, c) { eq.descartes.push({ ...c, descartable: true })
 
 function renderRivales() {
   const grid = document.getElementById('rivales-grid');
-  grid.innerHTML = RIVALES_QUILICURA.map(r => `
-    <div class="rival-card ${rivalActual && rivalActual.id===r.id ? 'selected' : ''}" data-id="${r.id}">
-      <div class="rival-ronda">${r.ronda} · Liga de Quilicura</div>
+  grid.innerHTML = RIVALES_QUILICURA.map(r => {
+    const vencido = progreso.rivalesGanados.includes(r.id);
+    return `
+    <div class="rival-card ${rivalActual && rivalActual.id===r.id && !modoAmistoso ? 'selected' : ''}" data-id="${r.id}">
+      <div class="rival-ronda">${r.ronda} · Liga de Quilicura ${vencido ? '· ✅ Vencido' : ''}</div>
       <div class="rival-nom">${r.nombre}</div>
       <div class="rival-desc">${r.desc}</div>
       <div style="font-size:10.5px; color:#93c5fd; margin-top:6px;">Lectura bloqueo: ${Math.round(r.probBloqueoInteligente*100)}% · Uso cartas: ${Math.round(r.probUsarCarta*100)}%</div>
     </div>
-  `).join('');
+  `;
+  }).join('');
   grid.querySelectorAll('.rival-card').forEach(el => {
-    el.addEventListener('click', () => seleccionarRival(el.dataset.id));
+    el.addEventListener('click', () => seleccionarRival(el.dataset.id, false));
   });
 }
 
-function seleccionarRival(id) {
-  modoAmistoso = false;
+function renderAmistosos() {
+  const grid = document.getElementById('amistosos-grid');
+  if (!grid) return;
+  const disponibles = RIVALES_QUILICURA.filter(r => modoEditor || progreso.rivalesGanados.includes(r.id));
+  if (disponibles.length === 0) {
+    grid.innerHTML = '<span style="color:var(--muted); font-size:12px;">Aún no has vencido rivales en historia.</span>';
+    return;
+  }
+  grid.innerHTML = disponibles.map(r => `
+    <button type="button" class="sec mini" data-aid="${r.id}">
+      🤝 ${r.nombre} (${r.ronda})
+    </button>
+  `).join('');
+  grid.querySelectorAll('[data-aid]').forEach(btn => {
+    btn.addEventListener('click', () => seleccionarRival(btn.dataset.aid, true));
+  });
+}
+
+function seleccionarRival(id, esAmistoso = false) {
   rivalActual = RIVALES_QUILICURA.find(r => r.id === id);
-  if (!rivalActual) return;
+  modoAmistoso = esAmistoso;
   poolRivalActual = construirPoolRival(rivalActual);
   poolRivalActual.forEach(p => { resGlobal[p.id] = 100; });
   eqData.rival.nombre = rivalActual.nombre;
@@ -169,43 +190,8 @@ function seleccionarRival(id) {
   eqData.rival.libero = { ...poolRivalActual.find(p => p.rol === 'Libero') };
   document.getElementById('nv-badge').innerText = rivalActual.nombre.toUpperCase();
   document.getElementById('btn-sortear').disabled = false;
-  document.getElementById('score-top').innerText = `Palmares vs ${rivalActual.nombre}`;
+  document.getElementById('score-top').innerText = `${modoAmistoso ? '[Amistoso] ' : ''}Palmares vs ${rivalActual.nombre}`;
   renderRivales();
-}
-function abrirSelectorAmistosos() {
-  const panel = document.getElementById('amistosos-panel');
-  if (!panel) return;
-  const visible = panel.style.display === 'block';
-  panel.style.display = visible ? 'none' : 'block';
-  if (!visible) renderAmistosos();
-}
-
-function renderAmistosos() {
-  const cont = document.getElementById('amistosos-grid');
-  if (!cont) return;
-
-  const elegibles = RIVALES_QUILICURA.filter(
-    rival => (typeof modoEditor !== 'undefined' && modoEditor) || progreso.rivalesGanados.includes(rival.id)
-  );
-
-  if (!elegibles.length) {
-    cont.innerHTML = '<div style="color:var(--muted);font-size:12px;">Aún no venciste a ningún rival en el Modo Historia.</div>';
-    return;
-  }
-
-  cont.innerHTML = elegibles.map(rival => `
-    <button class="sec mini btn-amistoso-rival" type="button" data-rid="${rival.id}">
-      🤝 ${rival.nombre} <small>(${rival.ronda})</small>
-    </button>
-  `).join('');
-
-  cont.querySelectorAll('.btn-amistoso-rival').forEach(btn => {
-    btn.addEventListener('click', () => {
-      modoAmistoso = true;
-      seleccionarRival(btn.dataset.rid);
-      document.getElementById('sorteo-res').innerHTML = '🤝 Amistoso listo: mejoras reducidas para entrenar, sin ascenso.';
-    });
-  });
 }
 
 function sortearSaque() {
@@ -686,7 +672,7 @@ function resolverDueloFase2() {
   const esCruceFalso = cartaAtq && cartaAtq.nombre === 'Cruce Falso';
   const ajusteBlq = esDejada ? -99 : (adivino ? (esCruceFalso ? 0 : 1) : -1);
   const bonoBlqCarta = cartaBlq && adivino ? cartaBlq.bono : 0;
-  const qAtq = bonoQuimica(eqAtq);
+
   const armador = eqAtq.cancha.find(p => p.rol === 'Armador') || eqAtq.cancha[0];
   const bloqInfo = obtenerBloqueadorReal(blqKey, eleccionAtq.zona);
   const bloqDel = bloqInfo.jugador;
@@ -704,7 +690,7 @@ function resolverDueloFase2() {
   }
 
   const malusArm1 = ctxPunto.malusArm1?.[eleccionAtq.jugador.id] || 0;
-  const bonoArm = mod(armador.armado) + ctxPunto.calidadRec + qAtq;
+  const bonoArm = mod(armador.armado) + ctxPunto.calidadRec;
   const tAtq = dadoAtq + mod(eleccionAtq.stat) + penRes(eleccionAtq.jugador) + bonoArm + malusArm1 + (cartaAtq && (cartaAtq.nombre !== 'Cruce Rápido' || eleccionAtq.zona === 'Z3') ? cartaAtq.bono : 0);
   const tBlq = dadoBlq + mod(bloqDel.bloqueo) + penRes(bloqDel) + ajusteBlq + bonoBlqCarta;
   const diff = tAtq - tBlq;
@@ -716,27 +702,6 @@ function resolverDueloFase2() {
   if (diff <= -2) { cerrarPunto(blqKey, 'Bloqueo directo'); return; }
   ctxPunto.umbralDef = diff <= 1 ? 5 : 6;
   fase = 3; actualizarBannerFase(); renderPartido();
-}
-
-function aplicarMejoraAmistoso() {
-  const stats = ['saque', 'recepcion', 'armado', 'ataque', 'bloqueo', 'defensa'];
-  const stat = azar(stats);
-  const candidatos = poolPalmares.filter(p => p.rol !== 'Libero' && p[stat] !== null);
-  const elegidos = barajar(candidatos).slice(0, 3);
-
-  elegidos.forEach(p => {
-    progreso.mejorasStat[p.id] = progreso.mejorasStat[p.id] || {};
-    progreso.mejorasStat[p.id][stat] = (progreso.mejorasStat[p.id][stat] || 0) + 1;
-    p[stat] = clamp(p[stat] + 1, 45, 99);
-  });
-
-  progreso.ultimaMejora = {
-    tipo: 'amistoso',
-    stat,
-    jugadores: elegidos.map(p => p.nombre)
-  };
-  guardarProgreso();
-  return progreso.ultimaMejora;
 }
 
 function cerrarPunto(ganoKey, motivo) {
@@ -760,6 +725,8 @@ function cerrarPunto(ganoKey, motivo) {
     document.getElementById('match-screen').style.display = 'none';
     document.getElementById('set-screen').style.display = 'block';
     const btn = document.getElementById('btn-set-accion');
+    const mejEl = document.getElementById('set-mejoras');
+
     if (gano.sets >= 2) {
       let descFinal = `Liga de Quilicura — ${rivalActual.ronda}`;
       let mejorasTexto = '';
@@ -783,23 +750,20 @@ function cerrarPunto(ganoKey, motivo) {
         : `💔 ${rivalActual.nombre.toUpperCase()} GANA EL PARTIDO`;
       document.getElementById('set-desc').innerText = descFinal;
       document.getElementById('set-res').innerText = `Palmares ${eqData.palmares.sets} — ${eqData.rival.sets} ${rivalActual.nombre}`;
-      const mejEl = document.getElementById('set-mejoras');
       if (mejEl) mejEl.innerText = mejorasTexto;
-
       btn.innerText = '↺ Volver a Liga de Quilicura';
       btn.onclick = () => location.reload();
     } else {
       document.getElementById('set-titulo').innerText = `✅ SET ${numSet} PARA ${gano.nombre.toUpperCase()} (${palPts}-${rivPts})`;
       document.getElementById('set-desc').innerText = 'Descanso: +25 Res a todo el plantel.';
       document.getElementById('set-res').innerText = `Sets: Palmares ${eqData.palmares.sets} — ${eqData.rival.sets} ${rivalActual.nombre}`;
-      const mejEl = document.getElementById('set-mejoras');
       if (mejEl) mejEl.innerText = '';
-
       btn.innerText = '▶ Elegir formación para el siguiente set';
       btn.onclick = iniciarSiguienteSet;
     }
-    renderPartido();
-    return;
+    renderPartido(); return;
+  }
+
   if (ganoKey !== sacabaKey) {
     gano.cancha = rotarEquipo(gano.cancha);
     sacaPalmares = ganoKey === 'palmares';
@@ -897,18 +861,6 @@ function renderPartido() {
   });
 }
 
-document.getElementById('btn-sortear').addEventListener('click', sortearSaque);
-document.getElementById('btn-ir-draft').addEventListener('click', irADraftPalmares);
-document.getElementById('btn-auto-draft').addEventListener('click', autoDraft);
-document.getElementById('btn-reset-draft').addEventListener('click', resetDraft);
-document.getElementById('btn-confirmar-draft').addEventListener('click', confirmarDraft);
-document.getElementById('btn-fase').addEventListener('click', avanzarFase);
-document.getElementById('btn-reload').addEventListener('click', () => location.reload());
-document.getElementById('btn-set-accion').addEventListener('click', iniciarSiguienteSet);
-document.getElementById('btn-amistosos')?.addEventListener('click', abrirSelectorAmistosos);
-
-let modoEditor = false;
-
 function renderUltimasMejoras() {
   const el = document.getElementById('ultimas-mejoras');
   if (!el) return;
@@ -937,6 +889,23 @@ function renderPlantelInicio() {
   }).join('');
 }
 
+document.getElementById('btn-sortear').addEventListener('click', sortearSaque);
+document.getElementById('btn-ir-draft').addEventListener('click', irADraftPalmares);
+document.getElementById('btn-auto-draft').addEventListener('click', autoDraft);
+document.getElementById('btn-reset-draft').addEventListener('click', resetDraft);
+document.getElementById('btn-confirmar-draft').addEventListener('click', confirmarDraft);
+document.getElementById('btn-fase').addEventListener('click', avanzarFase);
+document.getElementById('btn-reload').addEventListener('click', () => location.reload());
+document.getElementById('btn-set-accion').addEventListener('click', iniciarSiguienteSet);
+
+document.getElementById('btn-amistosos')?.addEventListener('click', () => {
+  const panel = document.getElementById('amistosos-panel');
+  if (!panel) return;
+  const mostrar = panel.style.display !== 'block';
+  panel.style.display = mostrar ? 'block' : 'none';
+  if (mostrar) renderAmistosos();
+});
+
 document.getElementById('btn-modo-editor')?.addEventListener('click', (e) => {
   modoEditor = !modoEditor;
   e.currentTarget.innerText = `🛠️ Modo Editor: ${modoEditor ? 'ON' : 'OFF'}`;
@@ -958,7 +927,5 @@ document.getElementById('btn-reset-progreso')?.addEventListener('click', () => {
   location.reload();
 });
 
-renderUltimasMejoras();
-
 renderRivales();
-```[cite: 7]
+renderUltimasMejoras();

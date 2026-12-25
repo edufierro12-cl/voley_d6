@@ -62,9 +62,11 @@ function aplicarMejorasPostVictoria() {
 function toggleModoEditor() {
   modoEditor = !modoEditor;
   const btn = document.getElementById('btn-modo-editor');
-  btn.innerText = modoEditor ? '🛠️ Modo Editor: ON (Todo libre)' : '🛠️ Modo Editor: OFF';
-  btn.style.background = modoEditor ? '#f59e0b' : '#334155';
-  btn.style.color = modoEditor ? '#0f172a' : '#fbbf24';
+  if (btn) {
+    btn.innerText = modoEditor ? '🛠️ Modo Editor: ON (Todo libre)' : '🛠️ Modo Editor: OFF';
+    btn.style.background = modoEditor ? '#f59e0b' : '#334155';
+    btn.style.color = modoEditor ? '#0f172a' : '#fbbf24';
+  }
   renderLigas();
   renderRivales();
 }
@@ -914,5 +916,11 @@ document.getElementById('btn-reset-progreso')?.addEventListener('click', () => {
     location.reload();
   }
 });
+
+const btnModoEditor = document.getElementById('btn-modo-editor');
+if (btnModoEditor) {
+  btnModoEditor.addEventListener('click', toggleModoEditor);
+}
+
 renderLigas();
 renderRivales();

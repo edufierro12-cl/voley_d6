@@ -760,14 +760,14 @@ function cerrarPunto(ganoKey, motivo) {
     document.getElementById('match-screen').style.display = 'none';
     document.getElementById('set-screen').style.display = 'block';
     const btn = document.getElementById('btn-set-accion');
-  if (gano.sets >= 2) {
+    if (gano.sets >= 2) {
       let descFinal = `Liga de Quilicura — ${rivalActual.ronda}`;
       let mejorasTexto = '';
 
       if (ganoKey === 'palmares') {
         if (modoAmistoso) {
           const m = aplicarMejoraAmistoso();
-          descFinal = `Amistoso completado (sin ascenso).`;
+          descFinal = 'Amistoso completado (sin ascenso).';
           mejorasTexto = `+1 en ${m.stat} para: ${m.jugadores.join(', ')}.`;
         } else {
           if (!progreso.rivalesGanados.includes(rivalActual.id)) {
@@ -788,27 +788,18 @@ function cerrarPunto(ganoKey, motivo) {
 
       btn.innerText = '↺ Volver a Liga de Quilicura';
       btn.onclick = () => location.reload();
-    }
-document.getElementById('set-titulo').innerText = ganoKey === 'palmares'
-  ? `🏆 ¡PALMARES VENCE A ${rivalActual.nombre.toUpperCase()}!`
-  : `💔 ${rivalActual.nombre.toUpperCase()} GANA EL PARTIDO`;
-document.getElementById('set-desc').innerText = descFinal;
-      
-      document.getElementById('set-titulo').innerText = ganoKey === 'palmares' ? `🏆 ¡PALMARES VENCE A ${rivalActual.nombre.toUpperCase()}!` : `💔 ${rivalActual.nombre.toUpperCase()} GANA EL PARTIDO`;
-      document.getElementById('set-desc').innerText = `Liga de Quilicura — ${rivalActual.ronda}`;
-      document.getElementById('set-res').innerText = `Palmares ${eqData.palmares.sets} — ${eqData.rival.sets} ${rivalActual.nombre}`;
-      btn.innerText = '↺ Volver a Liga de Quilicura';
-      btn.onclick = () => location.reload();
     } else {
       document.getElementById('set-titulo').innerText = `✅ SET ${numSet} PARA ${gano.nombre.toUpperCase()} (${palPts}-${rivPts})`;
-      document.getElementById('set-desc').innerText = `Descanso: +25 Res a todo el plantel.`;
+      document.getElementById('set-desc').innerText = 'Descanso: +25 Res a todo el plantel.';
       document.getElementById('set-res').innerText = `Sets: Palmares ${eqData.palmares.sets} — ${eqData.rival.sets} ${rivalActual.nombre}`;
+      const mejEl = document.getElementById('set-mejoras');
+      if (mejEl) mejEl.innerText = '';
+
       btn.innerText = '▶ Elegir formación para el siguiente set';
       btn.onclick = iniciarSiguienteSet;
     }
-    renderPartido(); return;
-  }
-
+    renderPartido();
+    return;
   if (ganoKey !== sacabaKey) {
     gano.cancha = rotarEquipo(gano.cancha);
     sacaPalmares = ganoKey === 'palmares';

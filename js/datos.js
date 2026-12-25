@@ -15,8 +15,8 @@ export const LIGAS = [
     id: 'quilicura',
     nombre: 'Liga de Quilicura',
     setsParaGanar: 1,
-    puntosSet: 5,
-    puntosFinal: 7,
+    puntosSet: 7,
+    puntosFinal: 10,
     rivales: [
       { id:'q_inifinitum', ronda:'Octavos',   nombre:'Inifinitum',        desc:'Niños que se creen buenos. Desordenados y predecibles.', ovrAjuste:-22, quimica:62, probBloqueoInteligente:0.25, umbralCambioRes:20, probUsarCarta:0.35 },
       { id:'q_memesis',    ronda:'Cuartos',   nombre:'Mémesis',           desc:'Niños revoltosos. Ofensivos, apuran el ataque.', ovrAjuste:-18, quimica:68, probBloqueoInteligente:0.35, umbralCambioRes:25, probUsarCarta:0.50 },
@@ -28,7 +28,7 @@ export const LIGAS = [
     id: 'sanbernardo',
     nombre: 'Liga de San Bernardo',
     setsParaGanar: 2,
-    puntosSet: 7,
+    puntosSet: 5,
     puntosFinal: 7,
     rivales: [
       { id:'sb_tetra',   ronda:'Octavos',   nombre:'Tetracolor',       desc:'Equilibrados y ordenados con los cambios.', ovrAjuste:-10, quimica:74, probBloqueoInteligente:0.45, umbralCambioRes:35, probUsarCarta:0.65 },
@@ -40,9 +40,9 @@ export const LIGAS = [
   {
     id: 'a3',
     nombre: 'Liga A3',
-    setsParaGanar: 2,
-    puntosSet: 7,
-    puntosFinal: 9,
+    setsParaGanar: 3,
+    puntosSet: 5,
+    puntosFinal: 7,
     rivales: [
       { id:'a3_maipu',    ronda:'Octavos',   nombre:'Vóley Maipú',        desc:'Defensivos, estiran todos los rallies.', ovrAjuste:-2, quimica:82, probBloqueoInteligente:0.55, umbralCambioRes:45, probUsarCarta:0.80 },
       { id:'a3_rancagua', ronda:'Cuartos',   nombre:'CD Rancagua Sur',    desc:'Muro central muy sólido en red.', ovrAjuste:0,  quimica:84, probBloqueoInteligente:0.60, umbralCambioRes:45, probUsarCarta:0.82 },
@@ -53,9 +53,9 @@ export const LIGAS = [
   {
     id: 'a2',
     nombre: 'Liga A2',
-    setsParaGanar: 2,
-    puntosSet: 9,
-    puntosFinal: 11,
+    setsParaGanar: 3,
+    puntosSet: 7,
+    puntosFinal: 10,
     rivales: [
       { id:'a2_curico', ronda:'Octavos',   nombre:'Curicó Vóley',       desc:'Buena química y recepción firme.', ovrAjuste:5, quimica:88, probBloqueoInteligente:0.65, umbralCambioRes:50, probUsarCarta:0.88 },
       { id:'a2_temuco', ronda:'Cuartos',   nombre:'Temuco Sur',         desc:'Opuesto potente y saques con salto.', ovrAjuste:6, quimica:89, probBloqueoInteligente:0.68, umbralCambioRes:50, probUsarCarta:0.90 },
@@ -66,8 +66,8 @@ export const LIGAS = [
   {
     id: 'a1',
     nombre: 'Liga A1',
-    setsParaGanar: 2,
-    puntosSet: 11,
+    setsParaGanar: 3,
+    puntosSet: 10,
     puntosFinal: 15,
     rivales: [
       { id:'a1_linares', ronda:'Octavos',   nombre:'Linares Vóley',   desc:'Potencia de primera división.', ovrAjuste:9,  quimica:92, probBloqueoInteligente:0.74, umbralCambioRes:55, probUsarCarta:0.92 },

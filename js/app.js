@@ -123,6 +123,41 @@ function seleccionarRival(id) {
   document.getElementById('score-top').innerText = `Palmares vs ${rivalActual.nombre}`;
   renderRivales();
 }
+function abrirSelectorAmistosos() {
+  const panel = document.getElementById('amistosos-panel');
+  if (!panel) return;
+  const visible = panel.style.display === 'block';
+  panel.style.display = visible ? 'none' : 'block';
+  if (!visible) renderAmistosos();
+}
+
+function renderAmistosos() {
+  const cont = document.getElementById('amistosos-grid');
+  if (!cont) return;
+
+  const elegibles = RIVALES_QUILICURA.filter(
+    rival => (typeof modoEditor !== 'undefined' && modoEditor) || progreso.rivalesGanados.includes(rival.id)
+  );
+
+  if (!elegibles.length) {
+    cont.innerHTML = '<div style="color:var(--muted);font-size:12px;">Aún no venciste a ningún rival en el Modo Historia.</div>';
+    return;
+  }
+
+  cont.innerHTML = elegibles.map(rival => `
+    <button class="sec mini btn-amistoso-rival" type="button" data-rid="${rival.id}">
+      🤝 ${rival.nombre} <small>(${rival.ronda})</small>
+    </button>
+  `).join('');
+
+  cont.querySelectorAll('.btn-amistoso-rival').forEach(btn => {
+    btn.addEventListener('click', () => {
+      modoAmistoso = true;
+      seleccionarRival(btn.dataset.rid);
+      document.getElementById('sorteo-res').innerHTML = '🤝 Amistoso listo: mejoras reducidas para entrenar, sin ascenso.';
+    });
+  });
+}
 
 function sortearSaque() {
   sacaInicioSet = Math.random() < 0.5;
@@ -776,6 +811,7 @@ document.getElementById('btn-confirmar-draft').addEventListener('click', confirm
 document.getElementById('btn-fase').addEventListener('click', avanzarFase);
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
 document.getElementById('btn-set-accion').addEventListener('click', iniciarSiguienteSet);
+document.getElementById('btn-amistosos')?.addEventListener('click', abrirSelectorAmistosos);
 
 renderRivales();
 ```[cite: 7]

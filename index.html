@@ -2,29 +2,34 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<title>Vóley d6 — v16.2 (Liga de Quilicura · IA Real)</title>
+<title>Vóley d6 — Palmares (Modo Historia)</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
 <div class="topbar">
   <div>
-    <h1>🏐 Vóley d6 — <span style="color:#60a5fa;">Palmares</span> · Liga de Quilicura</h1>
-    <div style="font-size:11.5px; color:var(--muted);">v16.2: ACE ≥ +4 · Marca saque Z1 → Posiciones naturales · Espejito real · 10/5/15</div>
+    <h1>🏐 Vóley d6 — <span style="color:#60a5fa;">Palmares</span> · <span id="liga-top-nombre">Liga de Quilicura</span></h1>
+    <div style="font-size:11.5px; color:var(--muted);">Progresión: Quilicura → San Bernardo → A3 → A2 → A1</div>
   </div>
-  <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <button id="btn-modo-editor" class="sec mini" style="border:1px solid #f59e0b; color:#fbbf24;">🛠️ Modo Editor: OFF</button>
     <span class="saque-pill" id="sacador-top">Saca: —</span>
-    <div class="score" id="score-top">Elige tu rival</div>
+    <div class="score" id="score-top">Elige tu partido</div>
   </div>
 </div>
 
-<!-- PANTALLA 0: LIGA DE QUILICURA + SORTEO -->
+<!-- PANTALLA 0: SELECCIÓN DE LIGA + RIVALES + SORTEO -->
 <div id="sorteo-screen" class="center-screen">
-  <h2>🏆 Modo Historia — Liga de Quilicura</h2>
-  <p style="color:var(--muted); font-size:13px;">Elige tu partido (todo se resuelve con <b>1d6 + stats + cansancio + cartas</b>):</p>
+  <h2>🏆 Modo Historia — Campeonatos</h2>
+  <p style="color:var(--muted); font-size:13px;">Gana cada partido para avanzar a la siguiente ronda y desbloquear la próxima liga.</p>
+
+  <div class="ligas-bar" id="ligas-bar"></div>
   <div class="rivales-grid" id="rivales-grid"></div>
-  <div style="margin-top:12px;">
+
+  <div style="margin-top:12px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
     <button class="go" id="btn-sortear" disabled>🎲 Sortear quién saca</button>
+    <button class="sec mini" id="btn-reset-progreso" title="Reinicia ligas y mejoras de Palmares">↺ Reset progreso</button>
   </div>
   <div id="sorteo-res"></div>
   <button id="btn-ir-draft" disabled>▶ Elegir formación de Palmares</button>
@@ -35,6 +40,7 @@
   <h2 id="set-titulo">FIN DEL SET</h2>
   <p id="set-desc" style="color:var(--muted); font-size:13px;"></p>
   <div id="set-res" style="font-size:22px; font-weight:800; color:var(--gold); margin:16px 0;"></div>
+  <div id="set-mejoras" style="font-size:12px; color:#86efac; margin-bottom:14px;"></div>
   <button class="go" id="btn-set-accion">▶ Elegir formación para el siguiente set</button>
 </div>
 
@@ -64,11 +70,10 @@
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <button class="go" id="btn-fase">▶ Pasar al Saque</button>
-      <button class="sec" id="btn-reload">↺ Volver a Liga</button>
+      <button class="sec" id="btn-reload">↺ Volver a Ligas</button>
     </div>
   </div>
 
-  <!-- DUELO SECRETO FASE 2 -->
   <div id="duelo-panel">
     <div id="duelo-titulo">DUELO EN LA RED</div>
     <div id="duelo-sub">—</div>

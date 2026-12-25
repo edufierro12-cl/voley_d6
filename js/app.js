@@ -760,20 +760,29 @@ function cerrarPunto(ganoKey, motivo) {
     document.getElementById('match-screen').style.display = 'none';
     document.getElementById('set-screen').style.display = 'block';
     const btn = document.getElementById('btn-set-accion');
-    if (gano.sets >= 2) {
-      let descFinal = `Liga de Quilicura — ${rivalActual.ronda}`;
-      if (ganoKey === 'palmares') {
-        if (modoAmistoso) {
-          const m = aplicarMejoraAmistoso();
-          descFinal = `Amistoso completado (sin ascenso). +1 en ${m.stat} para: ${m.jugadores.join(', ')}.`;
-        } else {
-          if (!progreso.rivalesGanados.includes(rivalActual.id)) {
-            progreso.rivalesGanados.push(rivalActual.id);
+  if (gano.sets >= 2) {
+        let descFinal = `Liga de Quilicura — ${rivalActual.ronda}`;
+        if (ganoKey === 'palmares') {
+          if (modoAmistoso) {
+            const m = aplicarMejoraAmistoso();
+            descFinal = `Amistoso completado (sin ascenso). +1 en ${m.stat} para: ${m.jugadores.join(', ')}.`;
+          } else {
+            if (!progreso.rivalesGanados.includes(rivalActual.id)) {
+              progreso.rivalesGanados.push(rivalActual.id);
+            }
+            guardarProgreso();
+            descFinal = `Victoria oficial contra ${rivalActual.nombre}. Ya disponible en Amistosos.`;
           }
-          guardarProgreso();
-          descFinal = `Victoria oficial contra ${rivalActual.nombre}. Ya disponible en Amistosos.`;
         }
-      }
+
+      document.getElementById('set-titulo').innerText = ganoKey === 'palmares'
+        ? `🏆 ¡PALMARES VENCE A ${rivalActual.nombre.toUpperCase()}!`
+        : `💔 ${rivalActual.nombre.toUpperCase()} GANA EL PARTIDO`;
+      document.getElementById('set-desc').innerText = descFinal;
+      document.getElementById('set-res').innerText = `Palmares ${eqData.palmares.sets} — ${eqData.rival.sets} ${rivalActual.nombre}`;
+      btn.innerText = '↺ Volver a Liga de Quilicura';
+      btn.onclick = () => location.reload();
+    }
 document.getElementById('set-titulo').innerText = ganoKey === 'palmares'
   ? `🏆 ¡PALMARES VENCE A ${rivalActual.nombre.toUpperCase()}!`
   : `💔 ${rivalActual.nombre.toUpperCase()} GANA EL PARTIDO`;

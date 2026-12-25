@@ -1,10 +1,58 @@
 import { COSTOS, MAX_MANO, RIVALES_QUILICURA, rolesR5, poolPalmares, poolRivalBase, cartasBase } from './datos.js';
 import { mod, d6, azar, barajar, clamp, penRes, estadoRes, recuperarRes, zonaEspejo, calcularNum, colorNum, rotarEquipo, obtenerReceptores, calcularMalusArmadorEn1Recepcion } from './motor.js';
 
+const STORAGE_KEY = 'voley_d6_progreso_v1';
+
 let rivalActual = null;
 let poolRivalActual = [];
+let modoAmistoso = false;
+let progreso = cargarProgreso();
+
 const resGlobal = {};
 poolPalmares.forEach(p => { resGlobal[p.id] = 100; });
+
+const mejorasAplicadas = new Set();
+function aplicarMejorasGuardadas() {
+  poolPalmares.forEach(p => {
+    if (mejorasAplicadas.has(p.id)) return;
+    const m = progreso.mejorasStat?.[p.id];
+    if (!m) return;
+    Object.entries(m).forEach(([stat, inc]) => {
+      if (typeof p[stat] === 'number' && typeof inc === 'number') {
+        p[stat] = clamp(p[stat] + inc, 45, 99);
+      }
+    });
+    mejorasAplicadas.add(p.id);
+  });
+}
+aplicarMejorasGuardadas();
+
+function cargarProgreso() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        rivalesGanados: Array.isArray(parsed.rivalesGanados) ? parsed.rivalesGanados : [],
+        mejorasStat: parsed.mejorasStat && typeof parsed.mejorasStat === 'object' ? parsed.mejorasStat : {},
+        ultimaMejora: parsed.ultimaMejora || null
+      };
+    }
+  } catch {}
+  return { rivalesGanados: [], mejorasStat: {}, ultimaMejora: null };
+}
+
+function guardarProgreso() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progreso)); } catch {}
+}
+
+function bonoQuimica(eq) {
+  const q = Number.isFinite(eq?.quimica) ? eq.quimica : 75;
+  if (q >= 90) return 2;
+  if (q >= 80) return 1;
+  if (q < 60) return -1;
+  return 0;
+}
 
 function construirPoolRival(rival) {
   return poolRivalBase.map(p => ({
@@ -18,7 +66,6 @@ function construirPoolRival(rival) {
     res: 100
   }));
 }
-
 function crearMazoTriple() {
   const mazo = [];
   cartasBase.forEach(c => { for (let i = 0; i < 3; i++) mazo.push({ ...c, descartable: true }); });
@@ -112,7 +159,9 @@ function renderRivales() {
 }
 
 function seleccionarRival(id) {
+  modoAmistoso = false;
   rivalActual = RIVALES_QUILICURA.find(r => r.id === id);
+  if (!rivalActual) return;
   poolRivalActual = construirPoolRival(rivalActual);
   poolRivalActual.forEach(p => { resGlobal[p.id] = 100; });
   eqData.rival.nombre = rivalActual.nombre;
@@ -637,7 +686,7 @@ function resolverDueloFase2() {
   const esCruceFalso = cartaAtq && cartaAtq.nombre === 'Cruce Falso';
   const ajusteBlq = esDejada ? -99 : (adivino ? (esCruceFalso ? 0 : 1) : -1);
   const bonoBlqCarta = cartaBlq && adivino ? cartaBlq.bono : 0;
-
+  const qAtq = bonoQuimica(eqAtq);
   const armador = eqAtq.cancha.find(p => p.rol === 'Armador') || eqAtq.cancha[0];
   const bloqInfo = obtenerBloqueadorReal(blqKey, eleccionAtq.zona);
   const bloqDel = bloqInfo.jugador;
@@ -655,7 +704,7 @@ function resolverDueloFase2() {
   }
 
   const malusArm1 = ctxPunto.malusArm1?.[eleccionAtq.jugador.id] || 0;
-  const bonoArm = mod(armador.armado) + ctxPunto.calidadRec;
+  const bonoArm = mod(armador.armado) + ctxPunto.calidadRec + qAtq;
   const tAtq = dadoAtq + mod(eleccionAtq.stat) + penRes(eleccionAtq.jugador) + bonoArm + malusArm1 + (cartaAtq && (cartaAtq.nombre !== 'Cruce Rápido' || eleccionAtq.zona === 'Z3') ? cartaAtq.bono : 0);
   const tBlq = dadoBlq + mod(bloqDel.bloqueo) + penRes(bloqDel) + ajusteBlq + bonoBlqCarta;
   const diff = tAtq - tBlq;
@@ -667,6 +716,27 @@ function resolverDueloFase2() {
   if (diff <= -2) { cerrarPunto(blqKey, 'Bloqueo directo'); return; }
   ctxPunto.umbralDef = diff <= 1 ? 5 : 6;
   fase = 3; actualizarBannerFase(); renderPartido();
+}
+
+function aplicarMejoraAmistoso() {
+  const stats = ['saque', 'recepcion', 'armado', 'ataque', 'bloqueo', 'defensa'];
+  const stat = azar(stats);
+  const candidatos = poolPalmares.filter(p => p.rol !== 'Libero' && p[stat] !== null);
+  const elegidos = barajar(candidatos).slice(0, 3);
+
+  elegidos.forEach(p => {
+    progreso.mejorasStat[p.id] = progreso.mejorasStat[p.id] || {};
+    progreso.mejorasStat[p.id][stat] = (progreso.mejorasStat[p.id][stat] || 0) + 1;
+    p[stat] = clamp(p[stat] + 1, 45, 99);
+  });
+
+  progreso.ultimaMejora = {
+    tipo: 'amistoso',
+    stat,
+    jugadores: elegidos.map(p => p.nombre)
+  };
+  guardarProgreso();
+  return progreso.ultimaMejora;
 }
 
 function cerrarPunto(ganoKey, motivo) {
@@ -691,6 +761,24 @@ function cerrarPunto(ganoKey, motivo) {
     document.getElementById('set-screen').style.display = 'block';
     const btn = document.getElementById('btn-set-accion');
     if (gano.sets >= 2) {
+      let descFinal = `Liga de Quilicura — ${rivalActual.ronda}`;
+      if (ganoKey === 'palmares') {
+        if (modoAmistoso) {
+          const m = aplicarMejoraAmistoso();
+          descFinal = `Amistoso completado (sin ascenso). +1 en ${m.stat} para: ${m.jugadores.join(', ')}.`;
+        } else {
+          if (!progreso.rivalesGanados.includes(rivalActual.id)) {
+            progreso.rivalesGanados.push(rivalActual.id);
+          }
+          guardarProgreso();
+          descFinal = `Victoria oficial contra ${rivalActual.nombre}. Ya disponible en Amistosos.`;
+        }
+      }
+document.getElementById('set-titulo').innerText = ganoKey === 'palmares'
+  ? `🏆 ¡PALMARES VENCE A ${rivalActual.nombre.toUpperCase()}!`
+  : `💔 ${rivalActual.nombre.toUpperCase()} GANA EL PARTIDO`;
+document.getElementById('set-desc').innerText = descFinal;
+      
       document.getElementById('set-titulo').innerText = ganoKey === 'palmares' ? `🏆 ¡PALMARES VENCE A ${rivalActual.nombre.toUpperCase()}!` : `💔 ${rivalActual.nombre.toUpperCase()} GANA EL PARTIDO`;
       document.getElementById('set-desc').innerText = `Liga de Quilicura — ${rivalActual.ronda}`;
       document.getElementById('set-res').innerText = `Palmares ${eqData.palmares.sets} — ${eqData.rival.sets} ${rivalActual.nombre}`;

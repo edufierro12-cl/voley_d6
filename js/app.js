@@ -810,7 +810,7 @@ function cerrarPunto(ganoKey, motivo) {
           mejorasTexto = `+${m.n} en ${m.stat} para: ${m.jugadores.join(', ')}.`;
         } else {
           if (!progreso.rivalesGanados.includes(rivalActual.id)) {
-            const n = 2; // todos los partidos oficiales
+            const n = { quilicura: 2, sanbernardo: 3, a3: 4, a2: 5, a1: 5 }[ligaActual.id]; // solo partidos oficiales
             subirStats(['saque', 'recepcion', 'armado', 'ataque', 'bloqueo', 'defensa'], n);
             progreso.rivalesGanados.push(rivalActual.id);
             progreso.ultimaMejora = { tipo: 'Campeonato', n, stat: 'todos los stats', jugadores: seleccionados.map(p => p.nombre) };
@@ -868,6 +868,7 @@ function renderSlot(slotObj, zonaNum, esRed, activo, esSacador, eqKey, malus) {
       <div class="res-bar"><div class="res-fill" style="width:${Math.min(100, p.res)}%; background:${est.col};"></div></div>
       <div class="res-txt"><span>${est.txt}${est.pen}</span><span>${p.res}%</span></div>
     </div>
+    <div class="pasiva-tag">★ ${p.pasiva}</div>
   </div>`;
 }
 
@@ -882,6 +883,29 @@ function renderBanca(eqKey, liberoEnCancha, centralEnBanca) {
     ? `<span class="banca-pill" style="border-color:#d97706; color:#fde68a;">Banca (por Líbero): <b>${centralEnBanca.nombre}</b> (RES ${centralEnBanca.res}%) · Cambios: <b>${eq.cambiosSet}/6</b></span>`
     : `<span class="banca-pill">Líbero: <b>${eq.libero.nombre}</b> (RES ${eq.libero.res}) · Cambios: <b>${eq.cambiosSet}/6</b></span>`;
   return `${pillLibero}${sups}`;
+}
+
+// Banquillo ampliado: suplentes, líbero y central reemplazado, con sus stats y pasivas
+function renderBanquillo() {
+  const panel = document.getElementById('banquillo-panel');
+  if (panel.style.display === 'none') return;
+  const tarjeta = (p, estado) => `<div class="p-card">
+    <div style="display:flex; justify-content:space-between;">
+      <span><span class="p-role ${p.rol}">${p.rol}</span> <span style="font-size:10.5px; color:#fde68a;">${estado}</span></span>
+      <b style="color:${colorNum(calcularNum(p))};">${calcularNum(p)}</b>
+    </div>
+    <div style="font-weight:800; margin-top:4px;">${p.nombre} <span style="font-size:10.5px; color:${estadoRes(p.res).col};">(${p.res}%)</span></div>
+    <div style="color:var(--muted); margin:3px 0;">ATQ ${p.ataque ?? '—'} · BLQ ${p.bloqueo ?? '—'} · REC ${p.recepcion}</div>
+    <div style="color:var(--muted);">SAQ ${p.saque ?? '—'} · ARM ${p.armado} · DEF ${p.defensa}</div>
+    <div class="pasiva-tag">★ ${p.pasiva}</div>
+  </div>`;
+  panel.innerHTML = ['palmares', 'rival'].map(k => {
+    const eq = eqData[k], fuera = centralFuera(k);
+    const lista = eq.banca.map(p => tarjeta(p, 'Suplente'));
+    if (fuera) lista.push(tarjeta(fuera, 'Sale por el líbero'));
+    else lista.push(tarjeta(eq.libero, 'Líbero'));
+    return `<strong style="display:block; margin-top:8px; color:${eq.color};">Banquillo de ${eq.nombre}</strong><div class="draft-grid">${lista.join('')}</div>`;
+  }).join('');
 }
 
 function renderPartido() {
@@ -915,6 +939,7 @@ function renderPartido() {
     btn.addEventListener('click', () => iniciarCambio(Number(btn.dataset.bidx)));
   });
 
+  renderBanquillo();
   document.getElementById('mano-titulo').innerHTML = `Mano de <span style="color:#60a5fa">Palmares</span> (${pal.mano.length}/${MAX_MANO})${pal.prepUsado?' · Prep usada ✔':''}`;
   document.getElementById('mazo-stats').innerHTML = `<span class="mazo-pill">🃏 Mazo: <b>${pal.mazo.length}</b></span><span class="mazo-pill">✔ Usadas: <b>${pal.usadas.length}</b></span>`;
   const puedeDesc = esPrimerTurnoDelPunto();
@@ -968,6 +993,13 @@ document.getElementById('btn-auto-draft').addEventListener('click', autoDraft);
 document.getElementById('btn-reset-draft').addEventListener('click', resetDraft);
 document.getElementById('btn-confirmar-draft').addEventListener('click', confirmarDraft);
 document.getElementById('btn-fase').addEventListener('click', avanzarFase);
+document.getElementById('btn-banquillo').addEventListener('click', e => {
+  const panel = document.getElementById('banquillo-panel');
+  const abrir = panel.style.display === 'none';
+  panel.style.display = abrir ? 'block' : 'none';
+  e.currentTarget.innerText = abrir ? '🙈 Ocultar banquillo' : '🪑 Ver banquillo';
+  renderBanquillo();
+});
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
 
 document.getElementById('btn-amistosos')?.addEventListener('click', () => {

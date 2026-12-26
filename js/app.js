@@ -58,8 +58,9 @@ function subirStats(stats, n) {
 
 function aplicarMejoraAmistoso() {
   const stat = azar(['ataque', 'bloqueo', 'recepcion', 'saque', 'defensa']);
-  subirStats([stat], 2);
-  const mejora = { tipo: 'Amistoso', stat, jugadores: seleccionados.map(p => p.nombre) };
+  const n = { quilicura: 1, sanbernardo: 2 }[ligaActual.id] ?? 3; // A3 en adelante: +3
+  subirStats([stat], n);
+  const mejora = { tipo: 'Amistoso', n, stat, jugadores: seleccionados.map(p => p.nombre) };
   progreso.ultimaMejora = mejora;
   guardarProgreso();
   return mejora;
@@ -75,10 +76,11 @@ function construirPoolRival(rival) {
   }));
 }
 
-function crearMazoTriple() {
+// Mazo de 50 cartas: 3 copias de cada una, salvo las que dicen "copias: 2"
+function crearMazo() {
   const mazo = [];
   cartasBase.forEach(c => {
-    for (let i = 0; i < 3; i++) mazo.push({ ...c, descartable: true });
+    for (let i = 0; i < (c.copias ?? 3); i++) mazo.push({ ...c, descartable: true });
   });
   return barajar(mazo);
 }
@@ -88,8 +90,8 @@ let seleccionados = [];
 let opsAtqActuales = [], opsRivActuales = [], objRivActuales = [], cartaAtqRiv = null;
 
 const eqData = {
-  palmares: { nombre:'Palmares', cancha:[], libero:{...poolPalmares.find(p=>p.rol==='Libero')}, pila:[], banca:[], mazo:[], descartes:[], mano:[], cartaIdx:null, pts:0, sets:0, cambiosSet:0, quimica:82, color:'#60a5fa', prepUsado:false, paresFIVB:{}, modoNatural:false },
-  rival:    { nombre:'Rival',    cancha:[], libero:{}, pila:[], banca:[], mazo:[], descartes:[], mano:[], cartaIdx:null, pts:0, sets:0, cambiosSet:0, quimica:70, color:'#f87171', prepUsado:false, paresFIVB:{}, modoNatural:false }
+  palmares: { nombre:'Palmares', cancha:[], libero:{...poolPalmares.find(p=>p.rol==='Libero')}, pila:[], banca:[], mazo:[], usadas:[], mano:[], cartaIdx:null, pts:0, sets:0, cambiosSet:0, quimica:82, color:'#60a5fa', prepUsado:false, paresFIVB:{}, modoNatural:false },
+  rival:    { nombre:'Rival',    cancha:[], libero:{}, pila:[], banca:[], mazo:[], usadas:[], mano:[], cartaIdx:null, pts:0, sets:0, cambiosSet:0, quimica:70, color:'#f87171', prepUsado:false, paresFIVB:{}, modoNatural:false }
 };
 
 let fase = 0;
@@ -141,12 +143,7 @@ function revelarPasivas(...bonos) {
 }
 
 function robarCarta(eq, esInicial = true) {
-  if (eq.mazo.length === 0) {
-    if (eq.descartes.length === 0) return null;
-    eq.mazo = barajar(eq.descartes.map(c => ({ ...c, descartable: true })));
-    eq.descartes = [];
-    log(`🔄 <b>${eq.nombre}</b> rebarajó su pila de descartes.`);
-  }
+  if (eq.mazo.length === 0) return null; // las usadas nunca vuelven al mazo
   const c = eq.mazo.pop();
   c.descartable = esInicial;
   return c;
@@ -159,7 +156,7 @@ function recargarMano(eq) {
     eq.mano.push(c);
   }
 }
-function mandarADescarte(eq, c) { eq.descartes.push({ ...c, descartable: true }); }
+function mandarAUsadas(eq, c) { eq.usadas.push({ ...c }); }
 
 function desbloqueado(id) {
   const i = RIVALES.findIndex(r => r.id === id);
@@ -298,7 +295,7 @@ function prepararEquipo(eq, titulares, pool) {
   const usados = new Set(titulares.map(p => p.id));
   eq.pila = barajar(pool.filter(p => p.rol !== 'Libero' && !usados.has(p.id))).map(p => ({ ...p, res: resGlobal[p.id] }));
   eq.banca = []; eq.cambiosSet = 0; eq.paresFIVB = {}; eq.pts = 0; eq.cartaIdx = null; eq.modoNatural = false;
-  if (numSet === 1) { eq.mazo = crearMazoTriple(); eq.descartes = []; eq.mano = []; }
+  if (numSet === 1) { eq.mazo = crearMazo(); eq.usadas = []; eq.mano = []; }
   recargarMano(eq);
 }
 
@@ -320,7 +317,10 @@ function confirmarDraft() {
 
 function aplicarEfectoPrep(eqProp, eqRiv, c) {
   if (c.nombre === 'Tiempo Técnico' || c.nombre === 'Gatorade') eqProp.cancha.forEach(p => recuperarRes(p, 20));
-  else if (c.nombre === 'Calambrón') gastarRes(azar(eqRiv.cancha), 20, eqRiv);
+  else if (c.nombre === 'Calambrón') {
+    const fuera = centralFuera(eqRiv === eqData.palmares ? 'palmares' : 'rival');
+    gastarRes(azar(eqRiv.cancha.filter(p => p !== fuera)), 20, eqRiv);
+  }
   else if (c.nombre === 'Comer una Pizza') { eqProp.quimica = Math.min(100, eqProp.quimica + 10); eqProp.cancha.forEach(p => recuperarRes(p, 15)); }
   else if (c.nombre === 'Hinchada a Favor') { eqProp.quimica = Math.min(100, eqProp.quimica + 15); if (eqProp.mano.length < MAX_MANO) { const ex = robarCarta(eqProp, false); if (ex) eqProp.mano.push(ex); } }
   else if (c.nombre === 'Pastilla Cafeína') { recuperarRes(eqProp.cancha[0], 15); eqProp.cafeina = true; }
@@ -333,7 +333,7 @@ function iaIntentarPrep() {
   const idxPrep = riv.mano.findIndex(c => c.tipo === 'Prep');
   if (idxPrep >= 0 && (resProm < 65 || Math.random() < rivalActual.probUsarCarta * 0.5)) {
     const c = riv.mano.splice(idxPrep, 1)[0];
-    mandarADescarte(riv, c);
+    mandarAUsadas(riv, c);
     riv.prepUsado = true;
     aplicarEfectoPrep(riv, eqData.palmares, c);
     log(`🤖 <b>${riv.nombre}</b> usó Prep <b>${c.nombre}</b>.`);
@@ -341,15 +341,16 @@ function iaIntentarPrep() {
 }
 
 function pasadaLegal(eq) { return eq.cancha.slice(1, 4).some(p => p.rol === 'Armador'); }
+function pipeLegal(eq) { return [0, 4, 5].some(i => eq.cancha[i].rol === 'Punta'); } // necesita un punta zaguero
 
 function iaIntentarCartaPorTipo(tipo) {
   if (tipo === 'Prep') return null;
   const riv = eqData.rival;
   if (Math.random() > rivalActual.probUsarCarta) return null;
-  const idx = riv.mano.findIndex(c => c.tipo === tipo && (c.nombre !== 'Pasada de 2da' || pasadaLegal(riv)));
+  const idx = riv.mano.findIndex(c => c.tipo === tipo && (c.nombre !== 'Pasada de 2da' || pasadaLegal(riv)) && (c.nombre !== 'Pipe / Zaguero' || pipeLegal(riv)));
   if (idx < 0) return null;
   const c = riv.mano.splice(idx, 1)[0];
-  mandarADescarte(riv, c);
+  mandarAUsadas(riv, c);
   return c;
 }
 
@@ -408,6 +409,11 @@ function obtenerCanchaVisual(eq, eqKey) {
   return { slots, liberoEnCancha, centralEnBanca };
 }
 
+// Central que está en la banca porque entró el líbero (o null)
+function centralFuera(eqKey) {
+  return obtenerCanchaVisual(eqData[eqKey], eqKey).centralEnBanca;
+}
+
 function agregarSuplenteAutomatico(eqKey) {
   const eq = eqData[eqKey];
   if (eq.pila.length === 0) return;
@@ -445,7 +451,7 @@ function cartaEsUsableEnFase(c) {
   if (!c) return false;
   if (c.tipo === 'Prep') return fase === 0 && !eqData.palmares.prepUsado;
   if (fase === 1) return sacaPalmares && c.tipo === 'Saque';
-  if (fase === 2 && dueloPaso === 'atq') return c.tipo === 'Ataque' && (c.nombre !== 'Pasada de 2da' || pasadaLegal(eqData.palmares));
+  if (fase === 2 && dueloPaso === 'atq') return c.tipo === 'Ataque' && (c.nombre !== 'Pasada de 2da' || pasadaLegal(eqData.palmares)) && (c.nombre !== 'Pipe / Zaguero' || pipeLegal(eqData.palmares));
   if (fase === 2 && dueloPaso === 'blq') return c.tipo === 'Bloqueo';
   if (fase === 3) return c.tipo === 'Defensa' && ctxPunto.blqKey === 'palmares';
   return false;
@@ -456,12 +462,13 @@ function descartarCarta(ev, idx) {
   if (!esPrimerTurnoDelPunto()) return;
   const eq = eqData.palmares, c = eq.mano[idx];
   if (!c || !c.descartable) return;
-  eq.mano.splice(idx, 1); mandarADescarte(eq, c);
-  if (eq.cartaIdx === idx) eq.cartaIdx = null;
-  else if (eq.cartaIdx > idx) eq.cartaIdx--;
   const nueva = robarCarta(eq, false);
-  if (nueva) eq.mano.splice(idx, 0, nueva);
-  log(`🗑️ Descartaste <b>${c.nombre}</b> → robaste <b>${nueva ? nueva.nombre : '—'}</b>.`);
+  if (!nueva) { log('🚫 No quedan cartas en el mazo para cambiar.'); return; }
+  eq.mano[idx] = nueva;
+  // la carta cambiada vuelve al mazo en una posición al azar
+  eq.mazo.splice(Math.floor(Math.random() * (eq.mazo.length + 1)), 0, c);
+  if (eq.cartaIdx === idx) eq.cartaIdx = null;
+  log(`🔁 Cambiaste <b>${c.nombre}</b> por <b>${nueva.nombre}</b>.`);
   renderPartido();
 }
 
@@ -469,7 +476,7 @@ function seleccionarCarta(idx) {
   const eq = eqData.palmares, c = eq.mano[idx];
   if (!c || !cartaEsUsableEnFase(c)) return;
   if (c.tipo === 'Prep') {
-    eq.mano.splice(idx, 1); mandarADescarte(eq, c); eq.cartaIdx = null; eq.prepUsado = true;
+    eq.mano.splice(idx, 1); mandarAUsadas(eq, c); eq.cartaIdx = null; eq.prepUsado = true;
     aplicarEfectoPrep(eq, eqData.rival, c);
     log(`⏱️ Prep en Fase 0: <b>${c.nombre}</b>.`);
     renderPartido(); return;
@@ -484,7 +491,7 @@ function consumirCartaPalmares(tipoPermitido) {
   if (eq.cartaIdx === null) return null;
   const c = eq.mano[eq.cartaIdx];
   if (c.tipo !== tipoPermitido) return null;
-  eq.mano.splice(eq.cartaIdx, 1); mandarADescarte(eq, c); eq.cartaIdx = null;
+  eq.mano.splice(eq.cartaIdx, 1); mandarAUsadas(eq, c); eq.cartaIdx = null;
   return c;
 }
 
@@ -526,8 +533,10 @@ function obtenerBloqueadorReal(eqBlqKey, zonaCubierta) {
 
 function obtenerDefensoresPorRol(eq, estaSacando) {
   const zagueros = [eq.cancha[0], eq.cancha[4], eq.cancha[5]];
-  const opArm = zagueros.find(p => p.rol === 'Opuesto' || p.rol === 'Armador') || eq.cancha[0];
-  const puntaZ = zagueros.find(p => p.rol === 'Punta') || eq.cancha[5];
+  const fuera = centralFuera(eq === eqData.palmares ? 'palmares' : 'rival');
+  const enCancha = zagueros.filter(p => p !== fuera);
+  const opArm = zagueros.find(p => p.rol === 'Opuesto' || p.rol === 'Armador') || enCancha[0];
+  const puntaZ = zagueros.find(p => p.rol === 'Punta') || enCancha.find(p => p !== opArm) || opArm;
   const centralZ1Sac = estaSacando && eq.cancha[0].rol === 'Central';
   return [
     { jugador: opArm, zona: 'Z1' },
@@ -551,7 +560,7 @@ function actualizarBannerFase() {
   const sacNombre = sacaPalmares ? eqData.palmares.cancha[0].nombre : eqData.rival.cancha[0].nombre;
   if (fase === 0) {
     t.innerHTML = `<span class="turno-chip" style="background:#1d4ed8">TU TURNO</span> SET ${numSet} · FASE 0: PREPARACIÓN (Saca ${sacNombre})`;
-    d.innerText = `Usa 1 carta de Prep o descarta cartas iniciales (×) antes del saque.`;
+    d.innerText = `Usa 1 carta de Prep o cambia cartas (×) antes del saque.`;
     b.innerText = sacaPalmares ? '▶ Listo, ir a tu Saque' : '🎲 Resolver Saque Rival';
   } else if (fase === 1) {
     t.innerHTML = `<span class="turno-chip" style="background:#1d4ed8">SAQUE: ${sacNombre}</span> SET ${numSet} · FASE 1`;
@@ -684,8 +693,9 @@ function avanzarFase() {
     const pasDef = bonoPasiva(defInfo.jugador, { accion: 'defensa', eq: eqDef, rival: eqOtro, dado: dadoDef, zona: defInfo.zona });
     const tDef = dadoDef + mod(defInfo.jugador.defensa) + penRes(defInfo.jugador) + (cartaDef ? cartaDef.bono : 0) + pasDef.total;
     gastarRes(defInfo.jugador, COSTOS.defSinBloqueo, eqDef, true);
+    const fuera = [centralFuera('palmares'), centralFuera('rival')];
     [...eqData.palmares.cancha, ...eqData.rival.cancha].forEach(p => {
-      if (p === defInfo.jugador) return;
+      if (p === defInfo.jugador || fuera.includes(p)) return;
       const gasto = costoReal(p, COSTOS.rally);
       anotarGasto(p, Math.min(p.res, gasto));
       p.res = Math.max(0, p.res - gasto);
@@ -765,6 +775,8 @@ function cerrarPunto(ganoKey, motivo) {
   const sacabaKey = sacaPalmares ? 'palmares' : 'rival';
   const gano = eqData[ganoKey];
   gano.pts++;
+  // cada punto fuera de la cancha, el central reemplazado recupera 5
+  ['palmares', 'rival'].forEach(k => recuperarRes(centralFuera(k), COSTOS.bancaDescanso));
   eqData.palmares.modoNatural = false; eqData.rival.modoNatural = false;
   ctxPunto.atqKey = null;
   log(`<b style="color:${ganoKey==='palmares'?'#60a5fa':'#f87171'}">✔ Punto para ${gano.nombre} (${motivo}) · Set ${numSet}: ${eqData.palmares.pts}-${eqData.rival.pts}</b>`);
@@ -795,10 +807,10 @@ function cerrarPunto(ganoKey, motivo) {
         if (modoAmistoso) {
           const m = aplicarMejoraAmistoso();
           descFinal = 'Amistoso completado (sin ascenso).';
-          mejorasTexto = `+2 en ${m.stat} para: ${m.jugadores.join(', ')}.`;
+          mejorasTexto = `+${m.n} en ${m.stat} para: ${m.jugadores.join(', ')}.`;
         } else {
           if (!progreso.rivalesGanados.includes(rivalActual.id)) {
-            const n = { quilicura: 3, sanbernardo: 1, a3: 2, a2: 2, a1: 2 }[ligaActual.id];
+            const n = 2; // todos los partidos oficiales
             subirStats(['saque', 'recepcion', 'armado', 'ataque', 'bloqueo', 'defensa'], n);
             progreso.rivalesGanados.push(rivalActual.id);
             progreso.ultimaMejora = { tipo: 'Campeonato', n, stat: 'todos los stats', jugadores: seleccionados.map(p => p.nombre) };
@@ -887,12 +899,13 @@ function renderPartido() {
   const rivMalus = (fase === 2 && ctxPunto.atqKey === 'rival') ? (ctxPunto.malusArm1 || {}) : {};
 
   const nvVis = obtenerCanchaVisual(riv, 'rival'), palVis = obtenerCanchaVisual(pal, 'palmares');
-  document.getElementById('nv-fondo').innerHTML = [0,5,4].map(i => renderSlot(nvVis.slots[i], i+1, false, !sacaPalmares && fase===1 && i===0, !sacaPalmares && i===0, 'rival', rivMalus[nvVis.slots[i].player.id])).join('');
+  const esSac = (vis, eq, sirve, i) => sirve && vis.slots[i].player === eq.cancha[0];
+  document.getElementById('nv-fondo').innerHTML = [0,5,4].map(i => renderSlot(nvVis.slots[i], i+1, false, fase===1 && esSac(nvVis, riv, !sacaPalmares, i), esSac(nvVis, riv, !sacaPalmares, i), 'rival', rivMalus[nvVis.slots[i].player.id])).join('');
   document.getElementById('nv-red').innerHTML = [1,2,3].map(i => renderSlot(nvVis.slots[i], i+1, true, false, false, 'rival', rivMalus[nvVis.slots[i].player.id])).join('');
   document.getElementById('nv-banca').innerHTML = renderBanca('rival', nvVis.liberoEnCancha, nvVis.centralEnBanca);
 
   document.getElementById('pal-red').innerHTML = [3,2,1].map(i => renderSlot(palVis.slots[i], i+1, true, false, false, 'palmares', palMalus[palVis.slots[i].player.id])).join('');
-  document.getElementById('pal-fondo').innerHTML = [4,5,0].map(i => renderSlot(palVis.slots[i], i+1, false, sacaPalmares && fase===1 && i===0, sacaPalmares && i===0, 'palmares', palMalus[palVis.slots[i].player.id])).join('');
+  document.getElementById('pal-fondo').innerHTML = [4,5,0].map(i => renderSlot(palVis.slots[i], i+1, false, fase===1 && esSac(palVis, pal, sacaPalmares, i), esSac(palVis, pal, sacaPalmares, i), 'palmares', palMalus[palVis.slots[i].player.id])).join('');
   document.getElementById('pal-banca').innerHTML = renderBanca('palmares', palVis.liberoEnCancha, palVis.centralEnBanca) + '<div style="width:100%;padding:8px;border-radius:6px;font-size:13px;font-weight:800;border:2px solid ' + (fase === 4 && pal.cambiosSet < 6 ? '#22c55e;color:#bbf7d0' : '#475569;color:#94a3b8') + '">' + (pal.cambiosSet >= 6 ? '🚫 Sin cambios disponibles en este set' : fase !== 4 ? '⏳ Cambios cerrados: se abren al terminar el punto' : cambioPendiente !== null ? '👆 Ahora toca al titular que sale' : '🔄 AHORA puedes cambiar (quedan ' + (6 - pal.cambiosSet) + '): aprieta ⇄ en el suplente y luego toca al titular') + '</div>';
 
   document.querySelectorAll('.slot').forEach(el => {
@@ -903,12 +916,12 @@ function renderPartido() {
   });
 
   document.getElementById('mano-titulo').innerHTML = `Mano de <span style="color:#60a5fa">Palmares</span> (${pal.mano.length}/${MAX_MANO})${pal.prepUsado?' · Prep usada ✔':''}`;
-  document.getElementById('mazo-stats').innerHTML = `<span class="mazo-pill">🃏 Mazo: <b>${pal.mazo.length}</b></span><span class="mazo-pill">🗑️ Descartes: <b>${pal.descartes.length}</b></span>`;
+  document.getElementById('mazo-stats').innerHTML = `<span class="mazo-pill">🃏 Mazo: <b>${pal.mazo.length}</b></span><span class="mazo-pill">✔ Usadas: <b>${pal.usadas.length}</b></span>`;
   const puedeDesc = esPrimerTurnoDelPunto();
   const manoEl = document.getElementById('mano');
   manoEl.innerHTML = pal.mano.map((c, i) => {
     const usable = cartaEsUsableEnFase(c);
-    const btnDesc = (puedeDesc && c.descartable) ? `<button class="btn-descartar" data-didx="${i}">×</button>` : '';
+    const btnDesc = (puedeDesc && c.descartable) ? `<button class="btn-descartar" data-didx="${i}" title="Cambiar por otra del mazo">×</button>` : '';
     const tagNueva = !c.descartable ? `<span class="badge-nueva">NUEVA</span>` : '';
     return `<div class="carta ${pal.cartaIdx === i ? 'activa' : (usable ? 'usable' : 'no-usable')}" data-cidx="${i}">
       ${btnDesc}<div class="ctipo">${c.tipo}${tagNueva}</div><strong>${c.nombre}</strong>

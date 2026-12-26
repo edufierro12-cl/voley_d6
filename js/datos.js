@@ -13,6 +13,7 @@ export const MAX_MANO = 7;
 export const LIGAS = [
   {
     id: 'quilicura',
+    recargas: [], recargasFinal: [], premioOficial: 2, premioAmistoso: 1,
     nombre: 'Liga de Quilicura',
     setsParaGanar: 1,
     puntosSet: 7,
@@ -26,6 +27,7 @@ export const LIGAS = [
   },
   {
     id: 'sanbernardo',
+    recargas: [], recargasFinal: [], premioOficial: 3, premioAmistoso: 2,
     nombre: 'Liga de San Bernardo',
     setsParaGanar: 2,
     puntosSet: 5,
@@ -39,6 +41,7 @@ export const LIGAS = [
   },
   {
     id: 'a3',
+    recargas: [5], recargasFinal: [5], premioOficial: 4, premioAmistoso: 3,
     nombre: 'Liga A3',
     setsParaGanar: 3,
     puntosSet: 5,
@@ -52,6 +55,7 @@ export const LIGAS = [
   },
   {
     id: 'a2',
+    recargas: [5], recargasFinal: [3, 5], premioOficial: 5, premioAmistoso: 3,
     nombre: 'Liga A2',
     setsParaGanar: 3,
     puntosSet: 7,
@@ -65,6 +69,7 @@ export const LIGAS = [
   },
   {
     id: 'a1',
+    recargas: [3, 5], recargasFinal: [4, 5], premioOficial: 5, premioAmistoso: 3,
     nombre: 'Liga A1',
     setsParaGanar: 3,
     puntosSet: 10,

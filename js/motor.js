@@ -11,10 +11,44 @@ export const barajar = arr => {
 };
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
+// ===== PASIVAS =====
+export const tienePasiva = (p, nombre) => !!p?.pasiva && p.pasiva.split(' (')[0] === nombre;
+export const resMax = p => tienePasiva(p, 'Enérgico') ? 110 : 100;
+
+// Cuánta resistencia gasta de verdad un jugador
+export function costoReal(p, cant, carta = null) {
+  if (tienePasiva(p, 'Martillo')) return 0;
+  if (tienePasiva(p, 'Pared Inamovible') && carta?.nombre === 'Doble Bloqueo') return 0;
+  if (tienePasiva(p, 'Incansable') || tienePasiva(p, 'Motor Defensivo')) return Math.ceil(cant / 2);
+  return cant;
+}
+
+// Bonos de pasiva. accion: 'saque' | 'recepcion' | 'armado' | 'ataque' | 'bloqueo' | 'defensa'
+export function bonoPasiva(p, { accion, eq, rival, dado = null, zona = null, carta = null }) {
+  let total = 0;
+  const activas = [];
+  const sumar = (nombre, n) => { total += n; activas.push(`${nombre} +${n} (${p.nombre})`); };
+  const tiene = nombre => tienePasiva(p, nombre);
+
+  if (tiene('El Pegamento') && eq.quimica > 80) sumar('El Pegamento', 1);
+  if (tiene('De Fuego') && rival.pts - eq.pts >= 3 && dado >= 5) sumar('De Fuego', 1);
+  if (tiene('Clutch') && dado === 6) sumar('Clutch', 1);
+  if (tiene('Cafeína') && eq.cafeina) sumar('Cafeína', 2);
+  if (tiene('Toque Sorpresa') && accion === 'ataque' && carta?.nombre === 'Pasada de 2da') sumar('Toque Sorpresa', 1);
+  if (tiene('Muralla Trasera') && (accion === 'recepcion' || accion === 'defensa') && zona === 'Z6') sumar('Muralla Trasera', 1);
+  if (tiene('Saque Bomba') && accion === 'saque') sumar('Saque Bomba', 1);
+  if (tiene('Cruce Limpio') && accion === 'ataque' && zona === 'Z6') sumar('Cruce Limpio', 1);
+  if (tiene('Lectura de Red') && accion === 'bloqueo') sumar('Lectura de Red', 1);
+  if (tiene('Primer Tiempo') && accion === 'ataque' && (carta?.nombre === 'Cruce Rápido' || carta?.nombre === 'Cruce Falso')) sumar('Primer Tiempo', 1);
+  if (tiene('Versátil') && accion === 'defensa' && zona === 'Z5') sumar('Versátil', 1);
+  if (tiene('Zaguero Letal') && accion === 'ataque' && (zona === 'Z1' || zona === 'Z6')) sumar('Zaguero Letal', 1);
+  return { total, activas };
+}
+
 export function penRes(p) {
   if (p.rol === 'Libero') return 0;
   if (p.res >= 60) return 0;
-  if (p.res >= 30) return -1;
+  if (p.res >= 30) return tienePasiva(p, 'Estable') ? 0 : -1;
   return -2;
 }
 export function estadoRes(r) {
@@ -24,7 +58,7 @@ export function estadoRes(r) {
 }
 export function recuperarRes(p, cant) {
   if (!p) return;
-  p.res = Math.min(100, p.res + cant);
+  p.res = Math.min(resMax(p), p.res + cant);
 }
 export function zonaEspejo(z) {
   return { Z1:'Z4', Z2:'Z4', Z3:'Z3', Z4:'Z2', Z5:'Z2', Z6:'Z3' }[z];

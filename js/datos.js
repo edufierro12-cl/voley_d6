@@ -104,18 +104,18 @@ export const poolPalmaresBase = [
 ];
 
 export const poolRivalBase = [
-  { id:'r1',  nombre:'Matías',    rol:'Armador', saque:72, recepcion:68, armado:88, ataque:62, bloqueo:64, defensa:75, res:100, pasiva:'El Pegamento' },
-  { id:'r2',  nombre:'Sebastián', rol:'Armador', saque:76, recepcion:65, armado:82, ataque:66, bloqueo:61, defensa:72, res:100, pasiva:'Toque Sorpresa' },
-  { id:'r3',  nombre:'Dusan',     rol:'Punta',   saque:76, recepcion:80, armado:65, ataque:82, bloqueo:71, defensa:77, res:100, pasiva:'De Fuego' },
-  { id:'r4',  nombre:'Vicente',   rol:'Punta',   saque:70, recepcion:84, armado:64, ataque:76, bloqueo:69, defensa:81, res:100, pasiva:'Muralla Trasera' },
-  { id:'r5',  nombre:'Noé',       rol:'Punta',   saque:74, recepcion:77, armado:66, ataque:78, bloqueo:68, defensa:75, res:100, pasiva:'Cruce Limpio' },
-  { id:'r6',  nombre:'Rafael',    rol:'Punta',   saque:79, recepcion:71, armado:59, ataque:84, bloqueo:70, defensa:69, res:100, pasiva:'Clutch' },
-  { id:'r7',  nombre:'Gabriel',   rol:'Central', saque:68, recepcion:58, armado:55, ataque:80, bloqueo:88, defensa:62, res:100, pasiva:'Pared Inamovible' },
-  { id:'r8',  nombre:'Tomás',     rol:'Central', saque:71, recepcion:59, armado:56, ataque:78, bloqueo:84, defensa:64, res:100, pasiva:'Lectura de Red' },
-  { id:'r9',  nombre:'Simón',     rol:'Central', saque:66, recepcion:57, armado:52, ataque:77, bloqueo:86, defensa:63, res:100, pasiva:'Techo Alto' },
-  { id:'r10', nombre:'Bastián',   rol:'Opuesto', saque:84, recepcion:60, armado:58, ataque:90, bloqueo:78, defensa:66, res:100, pasiva:'Cafeína' },
-  { id:'r11', nombre:'Ignacio',   rol:'Opuesto', saque:80, recepcion:62, armado:60, ataque:86, bloqueo:75, defensa:68, res:100, pasiva:'Zaguero Letal' },
-  { id:'r12', nombre:'Jaime',     rol:'Libero',  saque:null, recepcion:88, armado:82, ataque:null, bloqueo:null, defensa:89, res:100, pasiva:'Armador de Emergencia' }
+  { id:'r1',  nombre:'Matías',    rol:'Armador', saque:72, recepcion:68, armado:88, ataque:62, bloqueo:64, defensa:75, res:100, pasiva:'El Pegamento (Quím sobre 80: +1 todo)' },
+  { id:'r2',  nombre:'Sebastián', rol:'Armador', saque:76, recepcion:65, armado:82, ataque:66, bloqueo:61, defensa:72, res:100, pasiva:'Toque Sorpresa (+1 con Pasada de 2da)' },
+  { id:'r3',  nombre:'Dusan',     rol:'Punta',   saque:76, recepcion:80, armado:65, ataque:82, bloqueo:71, defensa:77, res:100, pasiva:'De Fuego (abajo 3+: dado 5-6 da +1)' },
+  { id:'r4',  nombre:'Vicente',   rol:'Punta',   saque:70, recepcion:84, armado:64, ataque:76, bloqueo:69, defensa:81, res:100, pasiva:'Muralla Trasera (+1 Rec/Def en Z6)' },
+  { id:'r5',  nombre:'Noé',       rol:'Punta',   saque:74, recepcion:77, armado:66, ataque:78, bloqueo:68, defensa:75, res:100, pasiva:'Cruce Limpio (+1 en Pipe)' },
+  { id:'r6',  nombre:'Rafael',    rol:'Punta',   saque:79, recepcion:71, armado:59, ataque:84, bloqueo:70, defensa:69, res:100, pasiva:'Clutch (dado 6 da +1)' },
+  { id:'r7',  nombre:'Gabriel',   rol:'Central', saque:68, recepcion:58, armado:55, ataque:80, bloqueo:88, defensa:62, res:100, pasiva:'Pared Inamovible (Doble Bloqueo sin gasto)' },
+  { id:'r8',  nombre:'Tomás',     rol:'Central', saque:71, recepcion:59, armado:56, ataque:78, bloqueo:84, defensa:64, res:100, pasiva:'Lectura de Red (+1 Bloqueo)' },
+  { id:'r9',  nombre:'Simón',     rol:'Central', saque:66, recepcion:57, armado:52, ataque:77, bloqueo:86, defensa:63, res:100, pasiva:'Techo Alto (empate al bloquear = punto)' },
+  { id:'r10', nombre:'Bastián',   rol:'Opuesto', saque:84, recepcion:60, armado:58, ataque:90, bloqueo:78, defensa:66, res:100, pasiva:'Cafeína (Pastilla Cafeína: +2 ese punto)' },
+  { id:'r11', nombre:'Ignacio',   rol:'Opuesto', saque:80, recepcion:62, armado:60, ataque:86, bloqueo:75, defensa:68, res:100, pasiva:'Zaguero Letal (+1 atacando Z1/Z6)' },
+  { id:'r12', nombre:'Jaime',     rol:'Libero',  saque:null, recepcion:88, armado:82, ataque:null, bloqueo:null, defensa:89, res:100, pasiva:'Armador de Emergencia (si defiende el armador, arma perfecto)' }
 ];
 
 export const cartasBase = [

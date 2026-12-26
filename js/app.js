@@ -1,5 +1,5 @@
 import { COSTOS, MAX_MANO, LIGAS, rolesR5, poolPalmaresBase, poolRivalBase, cartasBase } from './datos.js';
-import { mod, d6, azar, barajar, clamp, penRes, estadoRes, recuperarRes, zonaEspejo, calcularNum, colorNum, rotarEquipo, obtenerReceptores, calcularMalusArmadorEn1Recepcion } from './motor.js';
+import { mod, d6, azar, barajar, clamp, penRes, estadoRes, recuperarRes, zonaEspejo, calcularNum, colorNum, rotarEquipo, obtenerReceptores, calcularMalusArmadorEn1Recepcion, tienePasiva, resMax, costoReal, bonoPasiva } from './motor.js';
 
 const STORAGE_KEY = 'voley_d6_palmares_progreso_v1';
 const poolPalmares = poolPalmaresBase.map(p => ({ ...p }));
@@ -11,7 +11,7 @@ let poolRivalActual = [];
 let modoAmistoso = false;
 let modoEditor = false;
 const resGlobal = {};
-poolPalmares.forEach(p => { resGlobal[p.id] = 100; });
+poolPalmares.forEach(p => { resGlobal[p.id] = resMax(p); });
 
 function cargarProgreso() {
   const vacio = { rivalesGanados: [], ultimaMejora: null, mejoras: {} };
@@ -112,10 +112,11 @@ function anotarGasto(p, cant) {
   el.innerHTML = '<strong>🔋 Gasto de energía (tester)</strong>' + gastos.map(x => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;border-top:1px solid #334155"><div><b style="color:#60a5fa">${x.clave} · Palmares</b><br>${x.p.join('<br>') || '—'}</div><div><b style="color:#f87171">${eqData.rival.nombre}</b><br>${x.r.join('<br>') || '—'}</div></div>`).join('');
 }
 
-function gastarRes(p, cant, eq, esDefSinBloqueo = false, descansarBanca = true) {
+function gastarRes(p, cant, eq, esDefSinBloqueo = false, descansarBanca = true, carta = null) {
   if (!p) return;
   let gasto = cant;
   if (p.rol === 'Libero') gasto = esDefSinBloqueo ? COSTOS.liberoDefSinBloqueo : COSTOS.liberoAccion;
+  gasto = costoReal(p, gasto, carta);
   anotarGasto(p, Math.min(p.res, gasto));
   p.res = Math.max(0, p.res - gasto);
   if (eq && descansarBanca) {
@@ -127,6 +128,16 @@ function gastarRes(p, cant, eq, esDefSinBloqueo = false, descansarBanca = true) 
 function log(msg) {
   const el = document.getElementById('log');
   el.innerHTML += msg + '<br>'; el.scrollTop = el.scrollHeight;
+}
+
+// Las cartas se muestran recién después de tirar los dados
+function revelarCartas(...jugadas) {
+  const t = jugadas.filter(([, c]) => c).map(([eq, c]) => `<b>${eq.nombre}</b>: ${c.nombre}`);
+  if (t.length) log(`🃏 Cartas reveladas → ${t.join(' · ')}`);
+}
+function revelarPasivas(...bonos) {
+  const t = bonos.flatMap(b => b.activas);
+  if (t.length) log(`★ Pasivas: ${t.join(' · ')}`);
 }
 
 function robarCarta(eq, esInicial = true) {
@@ -205,7 +216,7 @@ function seleccionarRival(id, esAmistoso = false) {
   ligaActual = LIGAS.find(l => l.rivales.includes(rivalActual));
   modoAmistoso = esAmistoso;
   poolRivalActual = construirPoolRival(rivalActual);
-  poolRivalActual.forEach(p => { resGlobal[p.id] = 100; });
+  poolRivalActual.forEach(p => { resGlobal[p.id] = resMax(p); });
   eqData.rival.nombre = rivalActual.nombre;
   eqData.rival.quimica = rivalActual.quimica;
   eqData.rival.libero = { ...poolRivalActual.find(p => p.rol === 'Libero') };
@@ -312,7 +323,7 @@ function aplicarEfectoPrep(eqProp, eqRiv, c) {
   else if (c.nombre === 'Calambrón') gastarRes(azar(eqRiv.cancha), 20, eqRiv);
   else if (c.nombre === 'Comer una Pizza') { eqProp.quimica = Math.min(100, eqProp.quimica + 10); eqProp.cancha.forEach(p => recuperarRes(p, 15)); }
   else if (c.nombre === 'Hinchada a Favor') { eqProp.quimica = Math.min(100, eqProp.quimica + 15); if (eqProp.mano.length < MAX_MANO) { const ex = robarCarta(eqProp, false); if (ex) eqProp.mano.push(ex); } }
-  else if (c.nombre === 'Pastilla Cafeína') recuperarRes(eqProp.cancha[0], 15);
+  else if (c.nombre === 'Pastilla Cafeína') { recuperarRes(eqProp.cancha[0], 15); eqProp.cafeina = true; }
 }
 
 function iaIntentarPrep() {
@@ -331,7 +342,7 @@ function iaIntentarPrep() {
 
 function pasadaLegal(eq) { return eq.cancha.slice(1, 4).some(p => p.rol === 'Armador'); }
 
-function iaIntentarCartaPorTipo(tipo, oculta) {
+function iaIntentarCartaPorTipo(tipo) {
   if (tipo === 'Prep') return null;
   const riv = eqData.rival;
   if (Math.random() > rivalActual.probUsarCarta) return null;
@@ -339,7 +350,6 @@ function iaIntentarCartaPorTipo(tipo, oculta) {
   if (idx < 0) return null;
   const c = riv.mano.splice(idx, 1)[0];
   mandarADescarte(riv, c);
-  if (!oculta) log(`🤖 <b>${riv.nombre}</b> jugó carta: <b>${c.nombre}</b>`);
   return c;
 }
 
@@ -475,7 +485,6 @@ function consumirCartaPalmares(tipoPermitido) {
   const c = eq.mano[eq.cartaIdx];
   if (c.tipo !== tipoPermitido) return null;
   eq.mano.splice(eq.cartaIdx, 1); mandarADescarte(eq, c); eq.cartaIdx = null;
-  log(`✨ Usaste <b>${c.nombre}</b>`);
   return c;
 }
 
@@ -530,7 +539,7 @@ function obtenerDefensoresPorRol(eq, estaSacando) {
 function prepararNuevoPunto() {
   fase = 0; dueloPaso = null; eleccionAtq = null; eleccionBlq = null; cambioPendiente = null;
   ctxPunto = { calidadRec: 0, recMayorQueSaq: false, umbralDef: 6, atqKey: null, blqKey: null, rallyCount: 0, malusArm1: {} };
-  ['palmares', 'rival'].forEach(k => { eqData[k].prepUsado = false; recargarMano(eqData[k]); agregarSuplenteAutomatico(k); });
+  ['palmares', 'rival'].forEach(k => { eqData[k].prepUsado = false; eqData[k].cafeina = false; recargarMano(eqData[k]); agregarSuplenteAutomatico(k); });
   iaIntentarPrep();
   document.getElementById('duelo-panel').style.display = 'none';
   actualizarBannerFase(); renderPartido();
@@ -565,6 +574,14 @@ function actualizarBannerFase() {
   }
 }
 
+// Quiénes pueden atacar según lo que se ve en la cancha (sin saber la carta)
+function posiblesAtacantes(eqKey) {
+  return obtenerCanchaVisual(eqData[eqKey], eqKey).slots
+    .map((s, i) => ({ jugador: s.player, zona: 'Z' + (i + 1), delantero: i >= 1 && i <= 3, lib: s.esLibero }))
+    .filter(o => !o.lib && (o.delantero || o.jugador.rol === 'Punta' || o.jugador.rol === 'Opuesto'))
+    .map(o => !o.delantero && o.jugador.rol === 'Punta' ? { ...o, zona: 'Z6' } : o);
+}
+
 function mostrarDuelo() {
   const panel = document.getElementById('duelo-panel'), titulo = document.getElementById('duelo-titulo'), sub = document.getElementById('duelo-sub'), btns = document.getElementById('duelo-btns');
   panel.style.display = 'block';
@@ -581,12 +598,9 @@ function mostrarDuelo() {
   } else {
     dueloPaso = 'blq';
     titulo.innerText = '🧱 BLOQUEA PALMARES';
-    cartaAtqRiv = iaIntentarCartaPorTipo('Ataque', true);
+    cartaAtqRiv = iaIntentarCartaPorTipo('Ataque');
     opsRivActuales = obtenerOpcionesAtaque(eqData.rival, cartaAtqRiv);
-    objRivActuales = obtenerCanchaVisual(eqData.rival, 'rival').slots
-      .map((s, i) => ({ jugador: s.player, zona: 'Z' + (i + 1), delantero: i >= 1 && i <= 3, lib: s.esLibero }))
-      .filter(o => !o.lib && (o.delantero || o.jugador.rol === 'Punta' || o.jugador.rol === 'Opuesto'))
-      .map(o => !o.delantero && o.jugador.rol === 'Punta' ? { ...o, zona: 'Z6' } : o);
+    objRivActuales = posiblesAtacantes('rival');
     sub.innerText = '¿A quién vas a bloquear? El rival no muestra su jugada.';
     btns.innerHTML = objRivActuales.map((o, i) => {
       const m = obtenerBloqueadorReal('palmares', o.zona).jugador;
@@ -601,7 +615,9 @@ function mostrarDuelo() {
 
 function jugadorEligeAtaque(i) {
   eleccionAtq = opsAtqActuales[i];
-  objetivoBlq = Math.random() < rivalActual.probBloqueoInteligente ? opsAtqActuales.reduce((m, o) => mod(o.stat) > mod(m.stat) ? o : m) : azar(opsAtqActuales);
+  // La IA elige a quién bloquear SIN mirar tu carta
+  const sinCarta = obtenerOpcionesAtaque(eqData.palmares, null);
+  objetivoBlq = Math.random() < rivalActual.probBloqueoInteligente ? sinCarta.reduce((m, o) => mod(o.stat) > mod(m.stat) ? o : m) : azar(posiblesAtacantes('palmares'));
   eleccionBlq = zonaEspejo(objetivoBlq.zona);
   document.getElementById('duelo-panel').style.display = 'none';
   resolverDueloFase2();
@@ -631,14 +647,22 @@ function avanzarFase() {
     const costoSaq = cartaSaq?.nombre === 'Saque con Salto' ? COSTOS.saqueSalto : COSTOS.accion;
     if (cartaSaq?.nombre === 'Saque con Salto' && dadoSaq === 1) {
       gastarRes(sacador, costoSaq, eqSac);
-      log(`1) Saque con Salto de <b>${sacador.nombre}</b> (d6: ${dadoSaq}): ¡1 natural = falta!`);
+      log(`1) Saca <b>${sacador.nombre}</b> (d6: ${dadoSaq})`);
+      revelarCartas([eqSac, cartaSaq]);
+      log('¡1 natural con Saque con Salto = falta!');
       cerrarPunto(recKey, 'Error de saque'); return;
     }
-    const tSaq = dadoSaq + mod(sacador.saque) + penRes(sacador) + (cartaSaq ? cartaSaq.bono : 0);
-    const tRec = dadoRec + mod(receptor.recepcion) + penRes(receptor);
+    const slotRec = obtenerCanchaVisual(eqRec, recKey).slots.findIndex(s => s.player === receptor);
+    const pasSaq = bonoPasiva(sacador, { accion: 'saque', eq: eqSac, rival: eqRec, dado: dadoSaq });
+    const pasRec = bonoPasiva(receptor, { accion: 'recepcion', eq: eqRec, rival: eqSac, dado: dadoRec, zona: 'Z' + (slotRec + 1) });
+    const tSaq = dadoSaq + mod(sacador.saque) + penRes(sacador) + (cartaSaq ? cartaSaq.bono : 0) + pasSaq.total;
+    const tRec = dadoRec + mod(receptor.recepcion) + penRes(receptor) + pasRec.total;
     gastarRes(sacador, costoSaq, eqSac);
     gastarRes(receptor, COSTOS.accion, eqRec);
-    log(`1) Saca <b>${sacador.nombre}</b> (${eqSac.nombre}): <b>${tSaq}</b> (d6: ${dadoSaq}) vs Rec <b>${receptor.nombre}</b>: <b>${tRec}</b> (d6: ${dadoRec})`);
+    log(`1) Saca <b>${sacador.nombre}</b> (${eqSac.nombre}, d6: ${dadoSaq}) · Recibe <b>${receptor.nombre}</b> (d6: ${dadoRec})`);
+    revelarCartas([eqSac, cartaSaq]);
+    revelarPasivas(pasSaq, pasRec);
+    log(`   Saque: <b>${tSaq}</b> vs Recepción: <b>${tRec}</b>`);
     if (tSaq - tRec >= 4) { cerrarPunto(sacKey, 'ACE'); return; }
 
     marcaSaquePendiente = false;
@@ -656,19 +680,30 @@ function avanzarFase() {
     const cartaDef = defKey === 'palmares' ? consumirCartaPalmares('Defensa') : iaIntentarCartaPorTipo('Defensa');
     const defInfo = azar(obtenerDefensoresPorRol(eqDef, defKey === sacKey));
     const dadoDef = d6();
-    const tDef = dadoDef + mod(defInfo.jugador.defensa) + penRes(defInfo.jugador) + (cartaDef ? cartaDef.bono : 0);
+    const eqOtro = eqData[atqKey];
+    const pasDef = bonoPasiva(defInfo.jugador, { accion: 'defensa', eq: eqDef, rival: eqOtro, dado: dadoDef, zona: defInfo.zona });
+    const tDef = dadoDef + mod(defInfo.jugador.defensa) + penRes(defInfo.jugador) + (cartaDef ? cartaDef.bono : 0) + pasDef.total;
     gastarRes(defInfo.jugador, COSTOS.defSinBloqueo, eqDef, true);
     [...eqData.palmares.cancha, ...eqData.rival.cancha].forEach(p => {
       if (p === defInfo.jugador) return;
-      anotarGasto(p, Math.min(p.res, COSTOS.rally));
-      p.res = Math.max(0, p.res - COSTOS.rally);
+      const gasto = costoReal(p, COSTOS.rally);
+      anotarGasto(p, Math.min(p.res, gasto));
+      p.res = Math.max(0, p.res - gasto);
     });
     const salva = (cartaDef?.nombre === 'Defensa con el Pie' && dadoDef >= 5) || tDef >= ctxPunto.umbralDef;
-    log(`3) Rally → Defiende <b>${defInfo.jugador.nombre}</b> (${defInfo.zona}): <b>${tDef}</b> (d6: ${dadoDef}) vs umbral ${ctxPunto.umbralDef}`);
+    log(`3) Rally → Defiende <b>${defInfo.jugador.nombre}</b> (${defInfo.zona}, d6: ${dadoDef})`);
+    revelarCartas([eqDef, cartaDef]);
+    revelarPasivas(pasDef);
+    log(`   Defensa: <b>${tDef}</b> vs umbral ${ctxPunto.umbralDef}`);
     if (!salva) { cerrarPunto(atqKey, 'No llegó a la defensa'); return; }
     ctxPunto.rallyCount++; ctxPunto.atqKey = defKey; ctxPunto.blqKey = atqKey; ctxPunto.malusArm1 = {};
     ctxPunto.recMayorQueSaq = (tDef - ctxPunto.umbralDef) >= 2;
     ctxPunto.calidadRec = (tDef - ctxPunto.umbralDef) >= 2 ? 2 : 0;
+    ctxPunto.armaEmergencia = defInfo.jugador.rol === 'Armador' && tienePasiva(eqDef.libero, 'Armador de Emergencia');
+    if (ctxPunto.armaEmergencia) {
+      ctxPunto.recMayorQueSaq = true; ctxPunto.calidadRec = 2;
+      log(`★ Pasivas: Armador de Emergencia (${eqDef.libero.nombre}) arma perfecto`);
+    }
     log(`   ↳ ¡Sigue el rally! Contraataque #${ctxPunto.rallyCount} de <b>${eqDef.nombre}</b>.`);
     fase = 2; mostrarDuelo();
   }
@@ -679,7 +714,6 @@ function resolverDueloFase2() {
   const eqAtq = eqData[atqKey], eqBlq = eqData[blqKey];
   const cartaAtq = atqKey === 'palmares' ? consumirCartaPalmares('Ataque') : cartaAtqRiv;
   cartaAtqRiv = null;
-  if (atqKey === 'rival' && cartaAtq) log('🃏 El rival usó <b>' + cartaAtq.nombre + '</b>');
   const cartaBlq = blqKey === 'palmares' ? consumirCartaPalmares('Bloqueo') : iaIntentarCartaPorTipo('Bloqueo');
 
   const adivino = eleccionAtq.jugador.id === objetivoBlq.jugador.id;
@@ -687,31 +721,40 @@ function resolverDueloFase2() {
   const ajusteBlq = adivino ? (cartaAtq?.nombre === 'Cruce Falso' ? 0 : 1) : -1;
   const bonoBlqCarta = cartaBlq && adivino ? cartaBlq.bono : 0;
 
-  const armador = eqAtq.cancha.find(p => p.rol === 'Armador') || eqAtq.cancha[0];
+  const armador = ctxPunto.armaEmergencia ? eqAtq.libero : (eqAtq.cancha.find(p => p.rol === 'Armador') || eqAtq.cancha[0]);
   const bloqInfo = obtenerBloqueadorReal(blqKey, eleccionAtq.zona);
   const bloqDel = bloqInfo.jugador;
 
-  log((blqKey === 'palmares' ? '🎯 Tú elegiste' : '🎯 La IA eligió') + ' bloquear a <b>' + objetivoBlq.jugador.nombre + '</b><br>⚔️ Ataca: <b>' + eleccionAtq.jugador.nombre + '</b> (' + eleccionAtq.zona + ', ' + eqAtq.nombre + ')<br>🧱 Bloquea: <b>' + bloqDel.nombre + '</b> (' + bloqInfo.zona + ', ' + eqBlq.nombre + ')<br>' + (adivino ? '✅ <b>Acierto</b>: atacó el elegido (+1 y bono de carta)' : '❌ <b>Fallo</b>: atacó otro, bloquea quien está al frente (-1)'));
+  log((blqKey === 'palmares' ? '🎯 Tú elegiste' : '🎯 La IA eligió') + ' bloquear a <b>' + objetivoBlq.jugador.nombre + '</b><br>⚔️ Ataca: <b>' + eleccionAtq.jugador.nombre + '</b> (' + eleccionAtq.zona + ', ' + eqAtq.nombre + ')<br>🧱 Bloquea: <b>' + bloqDel.nombre + '</b> (' + bloqInfo.zona + ', ' + eqBlq.nombre + ')<br>' + (adivino ? '✅ <b>Acierto</b>: atacó el elegido (+1 al bloqueo)' : '❌ <b>Fallo</b>: atacó otro, bloquea quien está al frente (-1)'));
   const dadoAtq = d6(), dadoBlq = d6();
 
   gastarRes(eleccionAtq.jugador, COSTOS.accion, eqAtq, false, true);
   const costoBlq = cartaBlq?.nombre === 'Bloqueo con la Cara' ? 15 : COSTOS.accion;
-  gastarRes(bloqDel, costoBlq, eqBlq, false, false);
+  gastarRes(bloqDel, costoBlq, eqBlq, false, false, cartaBlq);
+  log(`2) Dados → Ataque d6: ${dadoAtq} · Bloqueo d6: ${dadoBlq}`);
+  revelarCartas([eqAtq, cartaAtq], [eqBlq, cartaBlq]);
 
   if (esDejada) {
-    log(`2) <b>${eleccionAtq.jugador.nombre}</b> (d6: ${dadoAtq}) mete <b>Dejada / Amague</b>: ¡salta el bloqueo!`);
+    log(`¡<b>${eleccionAtq.jugador.nombre}</b> mete Dejada / Amague y salta el bloqueo!`);
+    ctxPunto.armaEmergencia = false;
     ctxPunto.umbralDef = 4; fase = 3; actualizarBannerFase(); renderPartido(); return;
   }
 
   const malusArm1 = ctxPunto.malusArm1?.[eleccionAtq.jugador.id] || 0;
-  const bonoArm = mod(armador.armado) + ctxPunto.calidadRec;
-  const tAtq = dadoAtq + mod(eleccionAtq.stat) + penRes(eleccionAtq.jugador) + bonoArm + malusArm1 + (cartaAtq && (cartaAtq.nombre !== 'Cruce Rápido' || eleccionAtq.zona === 'Z3') ? cartaAtq.bono : 0);
-  const tBlq = dadoBlq + mod(bloqDel.bloqueo) + penRes(bloqDel) + ajusteBlq + bonoBlqCarta;
+  const pasArm = bonoPasiva(armador, { accion: 'armado', eq: eqAtq, rival: eqBlq });
+  const pasAtq = bonoPasiva(eleccionAtq.jugador, { accion: 'ataque', eq: eqAtq, rival: eqBlq, dado: dadoAtq, zona: eleccionAtq.zona, carta: cartaAtq });
+  const pasBlq = bonoPasiva(bloqDel, { accion: 'bloqueo', eq: eqBlq, rival: eqAtq, dado: dadoBlq });
+  const bonoArm = mod(armador.armado) + ctxPunto.calidadRec + pasArm.total;
+  ctxPunto.armaEmergencia = false;
+  const tAtq = dadoAtq + mod(eleccionAtq.stat) + penRes(eleccionAtq.jugador) + bonoArm + malusArm1 + (cartaAtq && (cartaAtq.nombre !== 'Cruce Rápido' || eleccionAtq.zona === 'Z3') ? cartaAtq.bono : 0) + pasAtq.total;
+  const tBlq = dadoBlq + mod(bloqDel.bloqueo) + penRes(bloqDel) + ajusteBlq + bonoBlqCarta + pasBlq.total;
   const diff = tAtq - tBlq;
 
-  log(`   Ataque de ${eleccionAtq.jugador.nombre}: <b>${tAtq}</b> (d6: ${dadoAtq}) vs Bloqueo de ${bloqDel.nombre}: <b>${tBlq}</b> (d6: ${dadoBlq})`);
+  revelarPasivas(pasArm, pasAtq, pasBlq);
+  log(`   Ataque de ${eleccionAtq.jugador.nombre}: <b>${tAtq}</b> vs Bloqueo de ${bloqDel.nombre}: <b>${tBlq}</b>`);
 
   if (cartaAtq?.nombre === 'Block-Out' && diff === 0) { cerrarPunto(atqKey, 'Block-Out'); return; }
+  if (diff === 0 && tienePasiva(bloqDel, 'Techo Alto')) { cerrarPunto(blqKey, 'Techo Alto'); return; }
   if (diff >= 4) { cerrarPunto(atqKey, 'Remate imparable'); return; }
   if (diff <= -2) { cerrarPunto(blqKey, 'Bloqueo directo'); return; }
   ctxPunto.umbralDef = diff <= 1 ? 5 : 6;
@@ -738,7 +781,7 @@ function cerrarPunto(ganoKey, motivo) {
       [...eqData[k].cancha, ...eqData[k].banca, ...eqData[k].pila].forEach(p => { resGlobal[p.id] = p.res; });
       recuperarRes(eqData[k].libero, 25);
     });
-    [...poolPalmares, ...poolRivalActual].forEach(p => { if (p.rol !== 'Libero') resGlobal[p.id] = Math.min(100, resGlobal[p.id] + 25); });
+    [...poolPalmares, ...poolRivalActual].forEach(p => { if (p.rol !== 'Libero') resGlobal[p.id] = Math.min(resMax(p), resGlobal[p.id] + 25); });
 
     document.getElementById('match-screen').style.display = 'none';
     document.getElementById('set-screen').style.display = 'block';
@@ -800,6 +843,7 @@ function iniciarSiguienteSet() {
 
 function renderSlot(slotObj, zonaNum, esRed, activo, esSacador, eqKey, malus) {
   const p = slotObj.player, n = calcularNum(p), est = estadoRes(p.res);
+  if (tienePasiva(p, 'Estable') && p.res >= 30 && p.res < 60) est.pen = '';
   const enCambio = fase === 4 && eqKey === 'palmares' && cambioPendiente !== null && !slotObj.esLibero;
   return `<div class="slot ${esRed ? 'red' : ''} ${slotObj.esLibero ? 'libero-slot' : ''} ${activo ? 'activo' : ''} ${esSacador ? 'sacador-slot' : ''} ${enCambio ? 'intercambio' : ''}" data-eq="${eqKey}" data-idx="${slotObj.realIdx}">
     <div class="zona"><span>Z${zonaNum} ${esRed ? '(Red)' : '(Fondo)'}</span><span>${esSacador ? '🟡 SACA' : (slotObj.esLibero ? '🟢 LÍBERO' : p.rol)}</span></div>
@@ -809,7 +853,7 @@ function renderSlot(slotObj, zonaNum, esRed, activo, esSacador, eqKey, malus) {
     </div>
     <div style="color:var(--muted);">ATQ ${p.ataque ?? '—'} · BLQ ${p.bloqueo ?? '—'} · REC ${p.recepcion}</div>
     <div class="res-wrap">
-      <div class="res-bar"><div class="res-fill" style="width:${p.res}%; background:${est.col};"></div></div>
+      <div class="res-bar"><div class="res-fill" style="width:${Math.min(100, p.res)}%; background:${est.col};"></div></div>
       <div class="res-txt"><span>${est.txt}${est.pen}</span><span>${p.res}%</span></div>
     </div>
   </div>`;

@@ -82,25 +82,25 @@ export const rolesR5 = ['Armador', 'Punta', 'Central', 'Opuesto', 'Punta', 'Cent
 
 // Valores iniciales de Palmares rebajados para que la campaña tenga dificultad real y evolución
 export const poolPalmaresBase = [
-  { id:'p1',  nombre:'Benja',     rol:'Armador', saque:60, recepcion:56, armado:72, ataque:50, bloqueo:52, defensa:61, res:100, pasiva:'El Pegamento (Quím 80+: +1 todo)' },
-  { id:'p2',  nombre:'Seba',      rol:'Armador', saque:63, recepcion:54, armado:68, ataque:54, bloqueo:50, defensa:58, res:100, pasiva:'Toque Sorpresa (+1 Pasada 2da)' },
-  { id:'p3',  nombre:'Pedro',     rol:'Armador', saque:58, recepcion:58, armado:65, ataque:49, bloqueo:53, defensa:62, res:100, pasiva:'Incansable (gasta menos Res)' },
-  { id:'p4',  nombre:'Tincho',    rol:'Punta',   saque:63, recepcion:66, armado:53, ataque:68, bloqueo:58, defensa:63, res:100, pasiva:'De Fuego (abajo 3+: 5=crítico)' },
-  { id:'p5',  nombre:'Aaron',     rol:'Punta',   saque:58, recepcion:70, armado:52, ataque:63, bloqueo:56, defensa:67, res:100, pasiva:'Muralla Trasera (+1 Rec en 5/6)' },
+  { id:'p1',  nombre:'Benja',     rol:'Armador', saque:60, recepcion:56, armado:72, ataque:50, bloqueo:52, defensa:61, res:100, pasiva:'El Pegamento (Quím sobre 80: +1 todo)' },
+  { id:'p2',  nombre:'Seba',      rol:'Armador', saque:63, recepcion:54, armado:68, ataque:54, bloqueo:50, defensa:58, res:100, pasiva:'Toque Sorpresa (+1 con Pasada de 2da)' },
+  { id:'p3',  nombre:'Pedro',     rol:'Armador', saque:58, recepcion:58, armado:65, ataque:49, bloqueo:53, defensa:62, res:100, pasiva:'Incansable (gasta la mitad de Res)' },
+  { id:'p4',  nombre:'Tincho',    rol:'Punta',   saque:63, recepcion:66, armado:53, ataque:68, bloqueo:58, defensa:63, res:100, pasiva:'De Fuego (abajo 3+: dado 5-6 da +1)' },
+  { id:'p5',  nombre:'Aaron',     rol:'Punta',   saque:58, recepcion:70, armado:52, ataque:63, bloqueo:56, defensa:67, res:100, pasiva:'Muralla Trasera (+1 Rec/Def en Z6)' },
   { id:'p6',  nombre:'Milo',      rol:'Punta',   saque:67, recepcion:60, armado:49, ataque:71, bloqueo:59, defensa:57, res:100, pasiva:'Saque Bomba (+1 Saque)' },
   { id:'p7',  nombre:'Gio',       rol:'Punta',   saque:61, recepcion:64, armado:54, ataque:65, bloqueo:55, defensa:62, res:100, pasiva:'Cruce Limpio (+1 en Pipe)' },
-  { id:'p8',  nombre:'Vicho',     rol:'Punta',   saque:56, recepcion:68, armado:50, ataque:62, bloqueo:54, defensa:66, res:100, pasiva:'Estable (ignora 1er bajón)' },
-  { id:'p9',  nombre:'Pancho',    rol:'Punta',   saque:65, recepcion:58, armado:48, ataque:70, bloqueo:57, defensa:56, res:100, pasiva:'Clutch (6 natural +1 daño)' },
-  { id:'p10', nombre:'Cristóbal', rol:'Central', saque:56, recepcion:48, armado:46, ataque:66, bloqueo:72, defensa:51, res:100, pasiva:'Pared Inamovible (Doble Bloq gratis)' },
+  { id:'p8',  nombre:'Vicho',     rol:'Punta',   saque:56, recepcion:68, armado:50, ataque:62, bloqueo:54, defensa:66, res:100, pasiva:'Estable (ignora el -1 de cansancio)' },
+  { id:'p9',  nombre:'Pancho',    rol:'Punta',   saque:65, recepcion:58, armado:48, ataque:70, bloqueo:57, defensa:56, res:100, pasiva:'Clutch (dado 6 da +1)' },
+  { id:'p10', nombre:'Cristóbal', rol:'Central', saque:56, recepcion:48, armado:46, ataque:66, bloqueo:72, defensa:51, res:100, pasiva:'Pared Inamovible (Doble Bloqueo sin gasto)' },
   { id:'p11', nombre:'Leandro',   rol:'Central', saque:59, recepcion:49, armado:47, ataque:64, bloqueo:69, defensa:52, res:100, pasiva:'Lectura de Red (+1 Bloqueo)' },
-  { id:'p12', nombre:'Ema',       rol:'Central', saque:60, recepcion:46, armado:45, ataque:69, bloqueo:67, defensa:49, res:100, pasiva:'Primer Tiempo (+1 Cruce)' },
-  { id:'p13', nombre:'Tommy',     rol:'Central', saque:55, recepcion:48, armado:44, ataque:63, bloqueo:71, defensa:51, res:100, pasiva:'Techo Alto (bloqueo empata=gana)' },
-  { id:'p14', nombre:'Martín',    rol:'Central', saque:58, recepcion:50, armado:48, ataque:65, bloqueo:65, defensa:53, res:100, pasiva:'Versátil (+1 si rota)' },
-  { id:'p15', nombre:'Claudio',   rol:'Opuesto', saque:70, recepcion:49, armado:47, ataque:74, bloqueo:64, defensa:54, res:100, pasiva:'Cafeína (+2 sin bajón)' },
-  { id:'p16', nombre:'Héctor',    rol:'Opuesto', saque:66, recepcion:51, armado:49, ataque:71, bloqueo:61, defensa:56, res:100, pasiva:'Zaguero Letal (+1 desde Z1)' },
-  { id:'p17', nombre:'Alhan',     rol:'Opuesto', saque:68, recepcion:48, armado:45, ataque:73, bloqueo:66, defensa:52, res:100, pasiva:'Martillo (ignora cansancio)' },
-  { id:'p18', nombre:'Miguel',    rol:'Opuesto', saque:65, recepcion:50, armado:47, ataque:70, bloqueo:62, defensa:53, res:100, pasiva:'Enérgico (+10 Res inicial)' },
-  { id:'p19', nombre:'Diego',     rol:'Libero',  saque:null, recepcion:75, armado:64, ataque:null, bloqueo:null, defensa:76, res:100, pasiva:'Motor Defensivo (gasto reducido)' }
+  { id:'p12', nombre:'Ema',       rol:'Central', saque:60, recepcion:46, armado:45, ataque:69, bloqueo:67, defensa:49, res:100, pasiva:'Primer Tiempo (+1 con cartas Cruce)' },
+  { id:'p13', nombre:'Tommy',     rol:'Central', saque:55, recepcion:48, armado:44, ataque:63, bloqueo:71, defensa:51, res:100, pasiva:'Techo Alto (empate al bloquear = punto)' },
+  { id:'p14', nombre:'Martín',    rol:'Central', saque:58, recepcion:50, armado:48, ataque:65, bloqueo:65, defensa:53, res:100, pasiva:'Versátil (+1 Def en Z5)' },
+  { id:'p15', nombre:'Claudio',   rol:'Opuesto', saque:70, recepcion:49, armado:47, ataque:74, bloqueo:64, defensa:54, res:100, pasiva:'Cafeína (Pastilla Cafeína: +2 ese punto)' },
+  { id:'p16', nombre:'Héctor',    rol:'Opuesto', saque:66, recepcion:51, armado:49, ataque:71, bloqueo:61, defensa:56, res:100, pasiva:'Zaguero Letal (+1 atacando Z1/Z6)' },
+  { id:'p17', nombre:'Alhan',     rol:'Opuesto', saque:68, recepcion:48, armado:45, ataque:73, bloqueo:66, defensa:52, res:100, pasiva:'Martillo (no se cansa)' },
+  { id:'p18', nombre:'Miguel',    rol:'Opuesto', saque:65, recepcion:50, armado:47, ataque:70, bloqueo:62, defensa:53, res:100, pasiva:'Enérgico (+10 Res: máximo 110)' },
+  { id:'p19', nombre:'Diego',     rol:'Libero',  saque:null, recepcion:75, armado:64, ataque:null, bloqueo:null, defensa:76, res:100, pasiva:'Motor Defensivo (gasta la mitad)' }
 ];
 
 export const poolRivalBase = [

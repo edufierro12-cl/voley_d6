@@ -126,16 +126,16 @@ export const cartasBase = [
   { nombre:'Cruce Rápido', tipo:'Ataque', bono:1, desc:'Solo ataca el Central (+1), aun con mala recepción' },
   { nombre:'Block-Out', tipo:'Ataque', bono:1, desc:'+1 Ataque (empate = punto)' },
   { nombre:'Pasada de 2da', tipo:'Ataque', bono:1, desc:'Armador ataca en 2do toque (+1)' },
-  { nombre:'Dejada / Amague', tipo:'Ataque', bono:0, desc:'Ignora bloqueo; def rival umbral -1' },
+  { nombre:'Dejada / Amague', copias:2, tipo:'Ataque', bono:0, desc:'Ignora bloqueo; def rival umbral -1' },
   { nombre:'Cruce Falso', tipo:'Ataque', bono:1, desc:'Solo ataca Punta o Central; anula el +1 del bloqueo (+1)' },
   { nombre:'Doble Bloqueo', tipo:'Bloqueo', bono:2, desc:'+2 Bloqueo si adivinas la zona' },
   { nombre:'Bloqueo con la Cara', tipo:'Bloqueo', bono:2, desc:'+2 Bloqueo (-15 Res al bloqueador)' },
   { nombre:'Defensa en Plancha', tipo:'Defensa', bono:2, desc:'+2 Defensa en Fase 3' },
   { nombre:'Defensa con el Pie', tipo:'Defensa', bono:1, desc:'+1 Defensa (5-6 nat = salva seguro)' },
-  { nombre:'Tiempo Técnico', tipo:'Prep', bono:0, desc:'Solo Fase 0: titulares +20 Res' },
-  { nombre:'Gatorade', tipo:'Prep', bono:0, desc:'Solo Fase 0: titulares +20 Res' },
-  { nombre:'Calambrón', tipo:'Prep', bono:0, desc:'Solo Fase 0: rival -20 Res al azar' },
-  { nombre:'Comer una Pizza', tipo:'Prep', bono:0, desc:'Solo Fase 0: +10 Quím y +15 Res' },
-  { nombre:'Hinchada a Favor', tipo:'Prep', bono:0, desc:'Solo Fase 0: +15 Quím y roba 1 carta' },
-  { nombre:'Pastilla Cafeína', tipo:'Prep', bono:0, desc:'Solo Fase 0: +15 Res al armador/sacador' }
+  { nombre:'Tiempo Técnico', copias:2, tipo:'Prep', bono:0, desc:'Solo Fase 0: titulares +20 Res' },
+  { nombre:'Gatorade', copias:2, tipo:'Prep', bono:0, desc:'Solo Fase 0: titulares +20 Res' },
+  { nombre:'Calambrón', copias:2, tipo:'Prep', bono:0, desc:'Solo Fase 0: rival -20 Res al azar' },
+  { nombre:'Comer una Pizza', copias:2, tipo:'Prep', bono:0, desc:'Solo Fase 0: +10 Quím y +15 Res' },
+  { nombre:'Hinchada a Favor', copias:2, tipo:'Prep', bono:0, desc:'Solo Fase 0: +15 Quím y roba 1 carta' },
+  { nombre:'Pastilla Cafeína', copias:2, tipo:'Prep', bono:0, desc:'Solo Fase 0: +15 Res al armador/sacador' }
 ];

@@ -58,7 +58,7 @@ function subirStats(stats, n) {
 
 function aplicarMejoraAmistoso() {
   const stat = azar(['ataque', 'bloqueo', 'recepcion', 'saque', 'defensa']);
-  const n = { quilicura: 1, sanbernardo: 2 }[ligaActual.id] ?? 3; // A3 en adelante: +3
+  const n = ligaActual.premioAmistoso;
   subirStats([stat], n);
   const mejora = { tipo: 'Amistoso', n, stat, jugadores: seleccionados.map(p => p.nombre) };
   progreso.ultimaMejora = mejora;
@@ -164,7 +164,62 @@ function desbloqueado(id) {
   return modoEditor || i === 0 || g.includes(id) || g.includes(RIVALES[i - 1].id);
 }
 
+// ===== REGLAS DE CADA LIGA =====
+const recargasDe = (liga, esFinal) => esFinal ? liga.recargasFinal : liga.recargas;
+
+function textoRecarga(sets) {
+  return sets.length ? `las usadas vuelven al mazo al empezar el set ${sets.join(' y el set ')}` : 'sin recarga de cartas usadas';
+}
+
+// Crea (una sola vez) una caja de texto antes del elemento indicado
+function caja(id, antesDe) {
+  let el = document.getElementById(id);
+  if (!el) {
+    el = document.createElement('div');
+    el.id = id; el.className = 'panel';
+    el.style.cssText = 'margin:8px 0; font-size:12px; line-height:1.6; text-align:left;';
+    const ref = document.getElementById(antesDe);
+    ref.parentNode.insertBefore(el, ref);
+  }
+  return el;
+}
+
+// Pantalla de ligas: reglas completas
+function renderReglasLiga() {
+  const l = ligaActual, n = l.setsParaGanar;
+  caja('reglas-liga', 'rivales-grid').innerHTML = `<b>📋 Reglas — ${l.nombre}</b><br>
+    🏐 ${n === 1 ? 'Partido a 1 set' : `Gana quien consiga ${n} sets (máximo ${2 * n - 1})`}, con 2 puntos de diferencia<br>
+    🎯 Puntos por set: <b>${l.puntosSet}</b> · en la final: <b>${l.puntosFinal}</b><br>
+    🃏 Mazo de 50 cartas. Recarga: ${textoRecarga(l.recargas)}<br>
+    🏆 En la final: ${textoRecarga(l.recargasFinal)}<br>
+    ${n > 1 ? '😮‍💨 Entre sets los jugadores recuperan +25 de resistencia<br>' : ''}
+    📈 Premio: partido oficial +${l.premioOficial} (solo la primera victoria) · amistoso +${l.premioAmistoso}`;
+}
+
+// Durante el partido: reglas de este encuentro
+function renderReglasPartido() {
+  if (!rivalActual) return;
+  const l = ligaActual, esFinal = rivalActual.ronda === 'Final', n = l.setsParaGanar;
+  const recargas = recargasDe(l, esFinal);
+  const proxima = recargas.find(s => s > numSet);
+  const html = `📋 <b>${l.nombre} · ${rivalActual.ronda}</b> — Set ${numSet}${n > 1 ? ` (gana ${n} sets, máx. ${2 * n - 1})` : ' (partido único)'} · a <b>${esFinal ? l.puntosFinal : l.puntosSet} puntos</b> con 2 de diferencia<br>
+    🃏 ${textoRecarga(recargas)}${recargas.length ? (proxima ? ` · próxima recarga: <b>set ${proxima}</b>` : ' · ya no quedan recargas') : ''}`;
+  caja('reglas-partido', 'duelo-panel').innerHTML = html;
+  caja('reglas-draft', 'r5-slots').innerHTML = html + (recargas.includes(numSet) ? '<br>🔄 <b>En este set las cartas usadas vuelven al mazo.</b>' : '');
+}
+
+function recargarUsadas() {
+  if (!recargasDe(ligaActual, rivalActual.ronda === 'Final').includes(numSet)) return;
+  ['palmares', 'rival'].forEach(k => {
+    const eq = eqData[k];
+    eq.mazo = barajar([...eq.mazo, ...eq.usadas.map(c => ({ ...c, descartable: true }))]);
+    eq.usadas = [];
+  });
+  log(`🔄 <b>Set ${numSet}: las cartas usadas vuelven al mazo.</b>`);
+}
+
 function renderRivales() {
+  renderReglasLiga();
   document.getElementById('liga-top-nombre').innerText = ligaActual.nombre;
   const bar = document.getElementById('ligas-bar');
   bar.innerHTML = LIGAS.map(l => `<button type="button" data-lid="${l.id}" class="liga-btn ${l === ligaActual ? 'active' : ''} ${desbloqueado(l.rivales[0].id) ? '' : 'locked'}">${l.nombre}</button>`).join('');
@@ -232,6 +287,7 @@ function sortearSaque() {
 }
 
 function irADraftPalmares() {
+  renderReglasPartido();
   seleccionados = [];
   document.getElementById('sorteo-screen').style.display = 'none';
   document.getElementById('set-screen').style.display = 'none';
@@ -810,7 +866,7 @@ function cerrarPunto(ganoKey, motivo) {
           mejorasTexto = `+${m.n} en ${m.stat} para: ${m.jugadores.join(', ')}.`;
         } else {
           if (!progreso.rivalesGanados.includes(rivalActual.id)) {
-            const n = { quilicura: 2, sanbernardo: 3, a3: 4, a2: 5, a1: 5 }[ligaActual.id]; // solo partidos oficiales
+            const n = ligaActual.premioOficial; // solo partidos oficiales
             subirStats(['saque', 'recepcion', 'armado', 'ataque', 'bloqueo', 'defensa'], n);
             progreso.rivalesGanados.push(rivalActual.id);
             progreso.ultimaMejora = { tipo: 'Campeonato', n, stat: 'todos los stats', jugadores: seleccionados.map(p => p.nombre) };
@@ -850,7 +906,7 @@ function cerrarPunto(ganoKey, motivo) {
 }
 
 function iniciarSiguienteSet() {
-  numSet++; sacaInicioSet = !sacaInicioSet; sacaPalmares = sacaInicioSet; marcaSaquePendiente = true; irADraftPalmares();
+  numSet++; sacaInicioSet = !sacaInicioSet; sacaPalmares = sacaInicioSet; marcaSaquePendiente = true; recargarUsadas(); irADraftPalmares();
 }
 
 function renderSlot(slotObj, zonaNum, esRed, activo, esSacador, eqKey, malus) {
@@ -909,6 +965,7 @@ function renderBanquillo() {
 }
 
 function renderPartido() {
+  renderReglasPartido();
   const pal = eqData.palmares, riv = eqData.rival, sacEq = sacaPalmares ? pal : riv;
   document.getElementById('sacador-top').innerText = `Saca: ${sacEq.cancha[0].nombre} (${sacEq.nombre})`;
   document.getElementById('score-top').innerHTML =

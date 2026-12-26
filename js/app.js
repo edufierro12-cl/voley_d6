@@ -30,11 +30,15 @@ function cargarProgreso() {
 }
 
 let progreso = cargarProgreso();
+// Las mejoras pueden tener decimales (los suplentes ganan la mitad); en pantalla se usa el entero
+const statsBase = Object.fromEntries(poolPalmaresBase.map(p => [p.id, p]));
+function aplicarStat(p, stat) {
+  p[stat] = Math.min(99, statsBase[p.id][stat] + Math.floor(progreso.mejoras[p.id]?.[stat] || 0));
+}
 poolPalmares.forEach(p => {
-  Object.entries(progreso.mejoras[p.id] || {}).forEach(([stat, n]) => {
-    p[stat] = Math.min(99, p[stat] + n);
-  });
+  Object.keys(progreso.mejoras[p.id] || {}).forEach(stat => { if (p[stat] != null) aplicarStat(p, stat); });
 });
+const jugaron = new Set(); // quienes de Palmares jugaron al menos 1 punto en este partido
 
 function guardarProgreso() {
   try {
@@ -44,23 +48,43 @@ function guardarProgreso() {
   }
 }
 
+// Suma puntos a un jugador y devuelve los que no le cupieron por estar al tope (99)
+function darPuntos(p, stat, n) {
+  progreso.mejoras[p.id] ??= {};
+  const actual = progreso.mejoras[p.id][stat] || 0;
+  const sube = Math.max(0, Math.min(n, 99 - statsBase[p.id][stat] - actual));
+  progreso.mejoras[p.id][stat] = actual + sube;
+  aplicarStat(p, stat);
+  return n - sube;
+}
+
+// Titulares: +n. El resto del plantel: la mitad.
+// Si un titular ya está al máximo en una estadística, el mejor suplente de su puesto
+// (si jugó al menos 1 punto) gana los puntos del titular (+n) EN VEZ de la mitad.
 function subirStats(stats, n) {
-  seleccionados.forEach(t => {
-    const p = poolPalmares.find(x => x.id === t.id);
-    progreso.mejoras[p.id] ??= {};
-    stats.forEach(s => {
-      const sube = Math.min(n, 99 - p[s]);
-      p[s] += sube;
-      progreso.mejoras[p.id][s] = (progreso.mejoras[p.id][s] || 0) + sube;
-    });
-  });
+  const titulares = seleccionados.map(t => poolPalmares.find(x => x.id === t.id));
+  const suplentes = poolPalmares.filter(p => !titulares.includes(p));
+  const mejorDe = {};
+  suplentes.forEach(p => { if (!mejorDe[p.rol] || calcularNum(p) > calcularNum(mejorDe[p.rol])) mejorDe[p.rol] = p; });
+
+  const traspasos = [];
+  suplentes.forEach(p => stats.forEach(s => {
+    if (p[s] == null) return;
+    const hereda = p === mejorDe[p.rol] && jugaron.has(p.id) && titulares.some(t => t.rol === p.rol && t[s] >= 99);
+    const dado = hereda ? n - darPuntos(p, s, n) : 0;
+    if (!hereda) darPuntos(p, s, n / 2);
+    else if (dado > 0) traspasos.push(`${p.nombre} +${dado} ${s}`);
+  }));
+  titulares.forEach(t => stats.forEach(s => { if (t[s] != null) darPuntos(t, s, n); }));
+
+  return `Suplentes: +${n / 2}.` + (traspasos.length ? ` Reciben los puntos del titular al máximo: ${traspasos.join(', ')}.` : '');
 }
 
 function aplicarMejoraAmistoso() {
   const stat = azar(['ataque', 'bloqueo', 'recepcion', 'saque', 'defensa']);
   const n = ligaActual.premioAmistoso;
-  subirStats([stat], n);
-  const mejora = { tipo: 'Amistoso', n, stat, jugadores: seleccionados.map(p => p.nombre) };
+  const extra = subirStats([stat], n);
+  const mejora = { tipo: 'Amistoso', n, stat, extra, jugadores: seleccionados.map(p => p.nombre) };
   progreso.ultimaMejora = mejora;
   guardarProgreso();
   return mejora;
@@ -830,6 +854,7 @@ function resolverDueloFase2() {
 function cerrarPunto(ganoKey, motivo) {
   const sacabaKey = sacaPalmares ? 'palmares' : 'rival';
   const gano = eqData[ganoKey];
+  obtenerCanchaVisual(eqData.palmares, 'palmares').slots.forEach(s => jugaron.add(s.player.id));
   gano.pts++;
   // cada punto fuera de la cancha, el central reemplazado recupera 5
   ['palmares', 'rival'].forEach(k => recuperarRes(centralFuera(k), COSTOS.bancaDescanso));
@@ -863,14 +888,14 @@ function cerrarPunto(ganoKey, motivo) {
         if (modoAmistoso) {
           const m = aplicarMejoraAmistoso();
           descFinal = 'Amistoso completado (sin ascenso).';
-          mejorasTexto = `+${m.n} en ${m.stat} para: ${m.jugadores.join(', ')}.`;
+          mejorasTexto = `+${m.n} en ${m.stat} para: ${m.jugadores.join(', ')}. ${m.extra}`;
         } else {
           if (!progreso.rivalesGanados.includes(rivalActual.id)) {
             const n = ligaActual.premioOficial; // solo partidos oficiales
-            subirStats(['saque', 'recepcion', 'armado', 'ataque', 'bloqueo', 'defensa'], n);
+            const extra = subirStats(['saque', 'recepcion', 'armado', 'ataque', 'bloqueo', 'defensa'], n);
             progreso.rivalesGanados.push(rivalActual.id);
-            progreso.ultimaMejora = { tipo: 'Campeonato', n, stat: 'todos los stats', jugadores: seleccionados.map(p => p.nombre) };
-            mejorasTexto = `Premio: +${n} en todos los stats de tus titulares.`;
+            progreso.ultimaMejora = { tipo: 'Campeonato', n, extra, stat: 'todos los stats', jugadores: seleccionados.map(p => p.nombre) };
+            mejorasTexto = `Premio: +${n} en todos los stats de tus titulares. ${extra}`;
           }
           guardarProgreso();
           descFinal = `Victoria oficial contra ${rivalActual.nombre}. Ya disponible en Amistosos.`;
@@ -1018,12 +1043,92 @@ function renderPartido() {
   });
 }
 
+// ===== TUTORIAL =====
+function htmlTutorial() {
+  const sec = (titulo, cuerpo, abierto = false) => `<details ${abierto ? 'open' : ''} style="margin-top:8px;"><summary style="cursor:pointer; font-weight:800;">${titulo}</summary><div style="margin:6px 0 0 12px;">${cuerpo}</div></details>`;
+  const lista = items => `<ul style="margin:4px 0; padding-left:18px;">${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+  const tabla = (cab, filas) => `<table style="border-collapse:collapse; width:100%;"><tr>${cab.map(c => `<th style="text-align:left; border-bottom:1px solid #334155; padding:3px 6px;">${c}</th>`).join('')}</tr>${filas.map(f => `<tr>${f.map(c => `<td style="border-bottom:1px solid #1e293b; padding:3px 6px; vertical-align:top;">${c}</td>`).join('')}</tr>`).join('')}</table>`;
+
+  return `<strong style="font-size:15px;">📖 Cómo jugar Vóley d6</strong>` +
+  sec('1. Objetivo y primeros pasos', `Diriges a <b>Palmares</b>. Gana los partidos para avanzar: Quilicura → San Bernardo → A3 → A2 → A1.` + lista([
+    'Elige una liga y un rival desbloqueado.',
+    'Toca <b>Sortear quién saca</b> y luego <b>Elegir formación</b>.',
+    `Elige tus 6 titulares, en este orden de posiciones: ${rolesR5.map((r, i) => `Z${i + 1} ${r}`).join(', ')}. El líbero entra solo.`,
+    'Toca <b>Confirmar</b> y el partido empieza.']), true) +
+  sec('2. Cómo se juega un punto', lista([
+    '<b>Fase 0, preparación:</b> puedes usar 1 carta de Preparación y cambiar cartas.',
+    '<b>Fase 1, saque:</b> si sacas tú, puedes activar una carta de Saque y tirar.',
+    '<b>Fase 2, duelo en la red:</b> si atacas, eliges quién ataca. Si defiendes, eliges a quién bloquear. Ninguno ve las cartas del otro hasta que caen los dados.',
+    '<b>Fase 3, defensa:</b> si el balón pasa el bloqueo, el equipo que bloqueó intenta defenderlo. Si lo logra, contraataca.',
+    '<b>Fin del punto:</b> puedes hacer cambios y tocar <b>Siguiente punto</b>.',
+    'Si gana el punto el equipo que recibía, rota una posición y saca.'])) +
+  sec('3. Dados y modificadores', `Cada acción es <b>1 dado de 6 caras + bonos</b>: estadística, cansancio, cartas y pasivas.` +
+    tabla(['Estadística', 'Bono'], [['59 o menos', '-1'], ['60 a 69', '0'], ['70 a 79', '+1'], ['80 a 89', '+2'], ['90 o más', '+3']])) +
+  sec('4. Saque y recepción', `Recibe al azar uno de los puntas o el líbero.` + lista([
+    'Si el saque supera a la recepción por <b>4 o más</b>, es punto directo (ACE).',
+    'Si la recepción supera al saque, el central también puede atacar.',
+    'Recepción 2 o más sobre el saque: +2 al ataque. Recepción menor que el saque: -1.',
+    'Si tu armador está en Z1 al recibir, el opuesto y un punta tienen -1 en ese primer ataque.'])) +
+  sec('5. Ataque, bloqueo y defensa', lista([
+    'El ataque suma dado, ataque, bono del armado del armador, calidad de la recepción, carta y pasiva.',
+    'Bloquea el jugador que está frente a la zona atacada: Z2 con Z4, Z3 con Z3.',
+    'Si adivinaste quién atacaba: <b>+1</b> al bloqueo (y sirve la carta de bloqueo). Si no: <b>-1</b>.']) +
+    tabla(['Resultado (ataque menos bloqueo)', 'Qué pasa'], [['4 o más', 'Punto del atacante'], ['2 o 3', 'Defensa debe sacar 6 o más'], ['-1, 0 o 1', 'Defensa debe sacar 5 o más'], ['-2 o menos', 'Punto del bloqueo']]) +
+    lista(['Defiende al azar uno de tres jugadores del fondo.',
+      'Si la defensa supera lo pedido por 2 o más, el contraataque sale con +2 y el central disponible.',
+      'Excepciones: con Block-Out el empate es punto del atacante; con Techo Alto el empate es del bloqueo; con Dejada se salta el bloqueo y la defensa debe sacar 4.'])) +
+  sec('6. Cansancio', tabla(['Resistencia', 'Efecto'], [['60% o más', 'Fresco'], ['30% a 59%', '-1 a sus acciones'], ['Menos de 30%', '-2 a sus acciones']]) + lista([
+    `Gasto: sacar, recibir, atacar o bloquear ${COSTOS.accion}; saque con salto ${COSTOS.saqueSalto}; defender ${COSTOS.defSinBloqueo}; los demás en cancha ${COSTOS.rally} por cada defensa. El líbero gasta menos y no sufre penalización.`,
+    'Los de la banca recuperan energía mientras no juegan.',
+    'El líbero reemplaza solo a un central del fondo (salvo cuando ese central saca). El central que sale recupera 5 por punto.',
+    'Entre sets todos recuperan +25.'])) +
+  sec('7. Cambios y banquillo', lista([
+    'En cada punto entra al banquillo un suplente al azar. Míralo con <b>Ver banquillo</b>.',
+    'Los cambios se hacen solo al terminar un punto: toca ⇄ en el suplente y luego el titular.',
+    'Máximo 6 por set. Un jugador solo puede volver por quien lo reemplazó, una vez.'])) +
+  sec('8. Cartas', `Mazo de 50 cartas y hasta ${MAX_MANO} en la mano; se rellena en cada punto.` + lista([
+    'Toca una carta para activarla y tócala otra vez para quitarla. Las de Preparación se usan al instante.',
+    'Las cartas usadas van a <b>Usadas</b> y solo vuelven al mazo si la liga lo permite (ver tabla de ligas).',
+    'La <b>×</b> cambia una carta por otra del mazo: solo antes del duelo y no en una carta recién recibida.']) +
+    tabla(['Carta', 'Tipo', 'Efecto', 'Copias'], cartasBase.map(c => [`<b>${c.nombre}</b>`, c.tipo, c.desc, c.copias ?? 3]))) +
+  sec('9. Pasivas y química', `La química solo importa para "El Pegamento" (sobre 80). La suben Pizza e Hinchada.` +
+    tabla(['Jugador', 'Puesto', 'Pasiva'], poolPalmaresBase.map(p => [p.nombre, p.rol, p.pasiva]))) +
+  sec('10. Ligas', tabla(['Liga', 'Sets para ganar', 'Puntos (normal / final)', 'Recarga de cartas (normal / final)'],
+    LIGAS.map(l => [l.nombre, l.setsParaGanar, `${l.puntosSet} / ${l.puntosFinal}`,
+      `${l.recargas.length ? 'set ' + l.recargas.join(' y ') : 'no hay'} / ${l.recargasFinal.length ? 'set ' + l.recargasFinal.join(' y ') : 'no hay'}`])) +
+    'Todos los sets se ganan con 2 puntos de diferencia.') +
+  sec('11. Mejoras de tu equipo', tabla(['Liga', 'Partido oficial', 'Amistoso'], LIGAS.map(l => [l.nombre, `+${l.premioOficial}`, `+${l.premioAmistoso}`])) + lista([
+    'El oficial mejora todas las estadísticas y se entrega solo la primera vez que ganas a ese rival.',
+    'El amistoso (contra rivales ya vencidos) mejora una estadística al azar; el armado no sube.',
+    'Titulares: los 6 de la formación del último set. Todos los demás ganan la mitad (los medios puntos se acumulan).',
+    'Tope: 99. Si un titular ya está en 99 en una estadística, el mejor suplente de su puesto gana los puntos del titular en vez de la mitad, si jugó al menos 1 punto.',
+    'El progreso se guarda en tu navegador. <b>Reset progreso</b> lo borra.']));
+}
+
+function crearTutorial() {
+  const fila = document.getElementById('btn-amistosos').parentNode;
+  const boton = document.createElement('button');
+  boton.type = 'button'; boton.className = 'sec'; boton.id = 'btn-tutorial'; boton.innerText = '📖 Cómo jugar';
+  fila.appendChild(boton);
+  const panel = document.createElement('div');
+  panel.id = 'tutorial-panel'; panel.className = 'panel';
+  panel.style.cssText = 'display:none; margin:10px 0; text-align:left; font-size:13px; line-height:1.6;';
+  fila.parentNode.insertBefore(panel, fila.nextSibling);
+  boton.addEventListener('click', () => {
+    const abrir = panel.style.display === 'none';
+    if (abrir) panel.innerHTML = htmlTutorial();
+    panel.style.display = abrir ? 'block' : 'none';
+    boton.innerText = abrir ? '✖ Cerrar instrucciones' : '📖 Cómo jugar';
+  });
+}
+crearTutorial();
+
 function renderUltimasMejoras() {
   const el = document.getElementById('ultimas-mejoras');
   if (!el) return;
   const m = progreso.ultimaMejora;
   el.innerHTML = m
-    ? `<strong style="font-size:12px;">📈 Última mejora (${m.tipo}):</strong> <span style="font-size:12px; color:#86efac;">+${m.n ?? 2} en ${m.stat} a ${m.jugadores.join(', ')}</span>`
+    ? `<strong style="font-size:12px;">📈 Última mejora (${m.tipo}):</strong> <span style="font-size:12px; color:#86efac;">+${m.n ?? 2} en ${m.stat} a ${m.jugadores.join(', ')}. ${m.extra ?? ''}</span>`
     : '<span style="color:var(--muted); font-size:12px;">Sin mejoras recientes. Gana un partido para subir stats.</span>';
 }
 

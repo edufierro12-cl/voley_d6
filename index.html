@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Vóley d6 — Palmares (Modo Historia)</title>
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 
@@ -86,7 +86,6 @@
       <div class="fase-desc" id="fase-desc">—</div>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="go" id="btn-fase" type="button">▶ Pasar al Saque</button>
       <button class="sec" id="btn-reload" type="button">↺ Volver a Ligas</button>
     </div>
   </div>
@@ -122,19 +121,24 @@
     </div>
 
     <div class="panel">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+      <div class="accion-box">
+        <button class="go" id="btn-fase" type="button">▶ Pasar al Saque</button>
+        <div id="accion-hint">👈 Toca un jugador iluminado</div>
+      </div>
+
+      <strong style="display:block;">Registro de Jugadas (d6)</strong>
+      <div id="log"></div>
+
+      <div style="margin-top:14px;">
         <strong id="mano-titulo">Mano de Palmares</strong>
       </div>
       <div class="mazo-stats" id="mazo-stats"></div>
       <div style="font-size:11px; color:var(--muted); margin-top:2px;">Prep solo en <b>Fase 0</b>. Cambiar cartas (<b>×</b>) solo en <b>1er turno del punto</b>.</div>
       <div class="mano" id="mano"></div>
-
-      <strong style="display:block; margin-top:14px;">Registro de Jugadas (d6)</strong>
-      <div id="log"></div>
     </div>
   </div>
 </div>
 
-<script type="module" src="./js/app.js?v=3"></script>
+<script type="module" src="./js/app.js?v=4"></script>
 </body>
 </html>

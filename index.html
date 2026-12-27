@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Vóley d6 — Palmares (Modo Historia)</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -42,11 +42,9 @@
   </div>
 
   <div style="margin-top:12px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
-    <button class="go" id="btn-sortear" type="button" disabled>🎲 Sortear quién saca</button>
+    <button class="go" id="btn-confirmar-equipo" type="button" disabled>✔ Confirmar equipo</button>
     <button class="sec mini" id="btn-reset-progreso" type="button" title="Reinicia ligas y mejoras de Palmares">↺ Reset progreso</button>
   </div>
-  <div id="sorteo-res"></div>
-  <button id="btn-ir-draft" type="button" disabled>▶ Elegir formación de Palmares</button>
 </div>
 
 <!-- PANTALLA ENTRE SETS / FIN DE PARTIDO -->
@@ -66,10 +64,15 @@
       <div style="font-size:12px; color:var(--muted);">La IA arma automáticamente al rival. Los jugadores mantienen su Resistencia (+25 al cambiar de set).</div>
     </div>
     <div style="display:flex; gap:6px;">
+      <button class="sec" id="btn-volver-ligas" type="button">← Cambiar equipo</button>
       <button class="sec" id="btn-auto-draft" type="button">⚡ Llenar R5 Automático</button>
       <button class="sec" id="btn-reset-draft" type="button">↺ Limpiar</button>
       <button class="go" id="btn-confirmar-draft" type="button" disabled>▶ Confirmar Palmares e iniciar</button>
     </div>
+  </div>
+  <div style="display:flex; justify-content:center; align-items:center; gap:12px; flex-wrap:wrap; margin:10px 0;">
+    <button class="go" id="btn-sortear" type="button">🎲 Sortear quién saca</button>
+    <div id="sorteo-res"></div>
   </div>
   <div class="r5-slots" id="r5-slots"></div>
   <div class="draft-grid" id="draft-grid"></div>
@@ -132,6 +135,6 @@
   </div>
 </div>
 
-<script type="module" src="./js/app.js?v=2"></script>
+<script type="module" src="./js/app.js?v=3"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-  :root {
+:root {
     --bg: #0f172a; --panel: #1e293b; --card: #0f172a; --border: #334155;
     --accent: #3b82f6; --red: #ef4444; --gold: #f59e0b; --green: #22c55e; --text: #f1f5f9; --muted: #94a3b8;
   }
@@ -105,3 +105,14 @@
   .rival-card.locked { opacity: 0.45; cursor: not-allowed; border-color: #1e293b; }
   .rival-card.locked:hover { transform: none; border-color: #1e293b; }
   .rival-card.ganado { border-color: #22c55e88; }
+
+  /* Acciones tocando a los jugadores */
+  .slot.apoyo { border: 2px dashed #facc15; }
+  .slot.elegible { border: 3px solid #facc15; box-shadow: 0 0 14px #facc15aa; cursor: pointer; animation: brillo 1.1s ease-in-out infinite alternate; }
+  .slot.elegible:hover { background: #1e3a8a; }
+  @keyframes brillo { from { box-shadow: 0 0 4px #facc1566; } to { box-shadow: 0 0 16px #facc15; } }
+  .slot-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px 4px; color: var(--muted); font-size: 10.5px; }
+  .slot-stats .stat-on { background: #facc15; color: #0f172a; font-weight: 900; font-size: 12.5px; border-radius: 4px; padding: 0 3px; grid-column: span 3; text-align: center; order: -1; }
+  .accion-tag { margin-top: 5px; background: #facc15; color: #0f172a; font-weight: 900; border-radius: 5px; padding: 3px 5px; text-align: center; font-size: 11px; }
+  .accion-tag.info { background: #422006; color: #fde68a; }
+  #draft-grid.bloqueado { opacity: 0.35; pointer-events: none; }

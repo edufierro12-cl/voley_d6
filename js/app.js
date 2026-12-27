@@ -14,7 +14,7 @@ const resGlobal = {};
 poolPalmares.forEach(p => { resGlobal[p.id] = resMax(p); });
 
 function cargarProgreso() {
-  const vacio = { rivalesGanados: [], ultimaMejora: null, mejoras: {}, amistososUsados: {} };
+  const vacio = { rivalesGanados: [], ultimaMejora: null, mejoras: {}, amistososUsados: {}, sorteos: {} };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return vacio;
@@ -23,7 +23,8 @@ function cargarProgreso() {
       rivalesGanados: Array.isArray(parsed.rivalesGanados) ? parsed.rivalesGanados : [],
       ultimaMejora: parsed.ultimaMejora || null,
       mejoras: parsed.mejoras || {},
-      amistososUsados: parsed.amistososUsados || {}
+      amistososUsados: parsed.amistososUsados || {},
+      sorteos: parsed.sorteos || {}
     };
   } catch {
     return vacio;
@@ -291,6 +292,9 @@ function recargarUsadas() {
 
 function renderRivales() {
   renderReglasLiga();
+  const confirmar = document.getElementById('btn-confirmar-equipo');
+  confirmar.disabled = !rivalActual;
+  confirmar.innerText = rivalActual ? `✔ Confirmar equipo: ${rivalActual.nombre}` : '✔ Confirmar equipo';
   document.getElementById('liga-top-nombre').innerText = ligaActual.nombre;
   const bar = document.getElementById('ligas-bar');
   bar.innerHTML = LIGAS.map(l => `<button type="button" data-lid="${l.id}" class="liga-btn ${l === ligaActual ? 'active' : ''} ${desbloqueado(l.rivales[0].id) ? '' : 'locked'}">${l.nombre}</button>`).join('');
@@ -299,9 +303,6 @@ function renderRivales() {
     if (!desbloqueado(l.rivales[0].id)) return;
     ligaActual = l;
     rivalActual = null;
-    document.getElementById('btn-sortear').disabled = true;
-    document.getElementById('btn-ir-draft').disabled = true;
-    document.getElementById('sorteo-res').innerHTML = '';
     renderRivales();
   }));
 
@@ -350,27 +351,60 @@ function seleccionarRival(id, esAmistoso = false) {
   eqData.rival.quimica = rivalActual.quimica;
   eqData.rival.libero = { ...poolRivalActual.find(p => p.rol === 'Libero') };
   document.getElementById('nv-badge').innerText = rivalActual.nombre.toUpperCase();
-  document.getElementById('btn-sortear').disabled = false;
   document.getElementById('score-top').innerText = `${modoAmistoso ? '[Amistoso] ' : ''}Palmares vs ${rivalActual.nombre}`;
   renderRivales();
 }
-function sortearSaque() {
-  sacaInicioSet = Math.random() < 0.5;
-  sacaPalmares = sacaInicioSet;
-  marcaSaquePendiente = true;
+// El sorteo de cada partido queda guardado hasta que el partido termina (así no se puede repetir recargando)
+let sorteoHecho = false;
+const claveSorteo = () => (modoAmistoso ? 'amistoso:' : 'oficial:') + rivalActual.id;
+
+function mostrarSorteo() {
+  const boton = document.getElementById('btn-sortear'), res = document.getElementById('sorteo-res');
+  boton.style.display = numSet === 1 ? '' : 'none';
+  boton.disabled = sorteoHecho && !modoEditor;
+  if (!sorteoHecho) { res.innerHTML = '🔒 Sortea el saque para elegir tu alineación'; return; }
   const g = sacaPalmares ? 'Palmares' : rivalActual.nombre;
-  document.getElementById('sorteo-res').innerHTML = `🪙 ¡Saca primero en el Set 1: <span style="color:${sacaPalmares?'#60a5fa':'#f87171'}">${g}</span>!`;
-  document.getElementById('btn-ir-draft').disabled = false;
+  res.innerHTML = `🪙 ¡Saca primero en el Set ${numSet}: <span style="color:${sacaPalmares?'#60a5fa':'#f87171'}">${g}</span>!`;
+}
+
+function aplicarSorteo(saca) {
+  sacaInicioSet = saca;
+  sacaPalmares = saca;
+  marcaSaquePendiente = true;
+  sorteoHecho = true;
+}
+
+function sortearSaque() {
+  if (numSet !== 1 || (sorteoHecho && !modoEditor)) return;
+  aplicarSorteo(Math.random() < 0.5);
+  progreso.sorteos[claveSorteo()] = sacaInicioSet;
+  guardarProgreso();
+  mostrarSorteo();
+  renderDraft();
 }
 
 function irADraftPalmares() {
+  if (!rivalActual) return;
   renderReglasPartido();
   seleccionados = [];
+  if (numSet === 1) {
+    sorteoHecho = false;
+    const guardado = progreso.sorteos[claveSorteo()];
+    if (typeof guardado === 'boolean') aplicarSorteo(guardado);
+  }
   document.getElementById('sorteo-screen').style.display = 'none';
   document.getElementById('set-screen').style.display = 'none';
   document.getElementById('draft-screen').style.display = 'block';
   document.getElementById('draft-titulo').innerText = `Set ${numSet}: Elige los 6 titulares de Palmares vs ${rivalActual.nombre}`;
+  document.getElementById('btn-volver-ligas').style.display = numSet === 1 ? '' : 'none';
+  mostrarSorteo();
   renderDraft();
+}
+
+function volverALigas() {
+  document.getElementById('draft-screen').style.display = 'none';
+  document.getElementById('sorteo-screen').style.display = 'block';
+  renderRivales();
 }
 
 function renderDraft() {
@@ -399,10 +433,14 @@ function renderDraft() {
   grid.querySelectorAll('.p-card').forEach(el => {
     el.addEventListener('click', () => toggleJugador(el.dataset.id));
   });
-  document.getElementById('btn-confirmar-draft').disabled = seleccionados.filter(Boolean).length !== 6;
+  grid.classList.toggle('bloqueado', !sorteoHecho);
+  document.getElementById('btn-auto-draft').disabled = !sorteoHecho;
+  document.getElementById('btn-reset-draft').disabled = !sorteoHecho;
+  document.getElementById('btn-confirmar-draft').disabled = !sorteoHecho || seleccionados.filter(Boolean).length !== 6;
 }
 
 function toggleJugador(id) {
+  if (!sorteoHecho) return;
   const idx = seleccionados.findIndex(x => x && x.id === id);
   if (idx >= 0) seleccionados[idx] = null;
   else {
@@ -414,6 +452,7 @@ function toggleJugador(id) {
 }
 
 function autoDraft() {
+  if (!sorteoHecho) return;
   seleccionados = [];
   rolesR5.forEach(rol => {
     const c = poolPalmares.find(p => p.rol === rol && !seleccionados.includes(p));
@@ -684,13 +723,12 @@ function prepararNuevoPunto() {
   ctxPunto = { calidadRec: 0, recMayorQueSaq: false, umbralDef: 6, atqKey: null, blqKey: null, rallyCount: 0, malusArm1: {} };
   ['palmares', 'rival'].forEach(k => { eqData[k].prepUsado = false; eqData[k].cafeina = false; recargarMano(eqData[k]); agregarSuplenteAutomatico(k); });
   iaIntentarPrep();
-  document.getElementById('duelo-panel').style.display = 'none';
   actualizarBannerFase(); renderPartido();
 }
 
 function actualizarBannerFase() {
   const t = document.getElementById('fase-titulo'), d = document.getElementById('fase-desc'), b = document.getElementById('btn-fase');
-  b.disabled = false;
+  b.disabled = false; b.style.display = '';
   const sacNombre = sacaPalmares ? eqData.palmares.cancha[0].nombre : eqData.rival.cancha[0].nombre;
   if (fase === 0) {
     t.innerHTML = `<span class="turno-chip" style="background:#1d4ed8">TU TURNO</span> SET ${numSet} · FASE 0: PREPARACIÓN (Saca ${sacNombre})`;
@@ -698,18 +736,22 @@ function actualizarBannerFase() {
     b.innerText = sacaPalmares ? '▶ Listo, ir a tu Saque' : '🎲 Resolver Saque Rival';
   } else if (fase === 1) {
     t.innerHTML = `<span class="turno-chip" style="background:#1d4ed8">SAQUE: ${sacNombre}</span> SET ${numSet} · FASE 1`;
-    d.innerText = `Activa una carta de Saque si quieres y resuelve con d6 (ACE ≥ +4).`;
+    d.innerText = `Activa una carta de Saque si quieres y toca a ${sacNombre} para sacar (ACE ≥ +4).`;
     b.innerText = '🎲 Tirar Saque';
+    if (sacaPalmares) b.style.display = 'none';
   } else if (fase === 2) {
     const r = ctxPunto.rallyCount > 0 ? ` (Contraataque #${ctxPunto.rallyCount})` : '';
-    t.innerHTML = `<span class="turno-chip" style="background:#312e81">DUELO EN LA RED</span> SET ${numSet} · FASE 2${r}`;
-    d.innerText = `Espejito real: Z2 rival ↔ Z4 nuestro, Z3 ↔ Z3, Z4 rival ↔ Z2 nuestro.`;
-    b.innerText = 'Elige abajo...'; b.disabled = true;
+    const ataco = ctxPunto.atqKey === 'palmares';
+    t.innerHTML = `<span class="turno-chip" style="background:#312e81">${ataco ? '⚔️ ATACAS' : '🧱 BLOQUEAS'}</span> SET ${numSet} · FASE 2${r}`;
+    const carta = ataco && cartaActiva() ? ` Carta activa: ${cartaActiva().nombre}.` : '';
+    d.innerText = (ataco ? 'Toca al jugador iluminado con el que quieres atacar.' : 'Toca al rival iluminado al que quieres bloquear. El rival no muestra su jugada.') + carta;
+    b.style.display = 'none';
   } else if (fase === 3) {
     const defSoyYo = ctxPunto.blqKey === 'palmares';
     t.innerHTML = `<span class="turno-chip" style="background:${defSoyYo?'#1d4ed8':'#b91c1c'}">${defSoyYo?'DEFIENDES':'DEFIENDE IA'}</span> SET ${numSet} · FASE 3 (umbral ${ctxPunto.umbralDef})`;
-    d.innerText = defSoyYo ? 'Puedes activar carta de Defensa antes de tirar el d6.' : `${eqData.rival.nombre} intentará defender.`;
+    d.innerText = defSoyYo ? 'Activa una carta de Defensa si quieres y toca a un jugador iluminado para tirar (quién defiende sigue siendo al azar).' : `${eqData.rival.nombre} intentará defender.`;
     b.innerText = '🛡️ Tirar Defensa';
+    if (defSoyYo) b.style.display = 'none';
   } else {
     t.innerHTML = `FIN DE PUNTO (SET ${numSet})`;
     d.innerText = 'Cambios FIVB (⇄) habilitados ahora si quieres rotar suplentes.';
@@ -725,35 +767,42 @@ function posiblesAtacantes(eqKey) {
     .map(o => !o.delantero && o.jugador.rol === 'Punta' ? { ...o, zona: 'Z6' } : o);
 }
 
+const cartaActiva = () => eqData.palmares.cartaIdx !== null ? eqData.palmares.mano[eqData.palmares.cartaIdx] : null;
+
 function mostrarDuelo() {
-  const panel = document.getElementById('duelo-panel'), titulo = document.getElementById('duelo-titulo'), sub = document.getElementById('duelo-sub'), btns = document.getElementById('duelo-btns');
-  panel.style.display = 'block';
   if (ctxPunto.atqKey === 'palmares') {
     dueloPaso = 'atq';
-    const carta = eqData.palmares.cartaIdx !== null ? eqData.palmares.mano[eqData.palmares.cartaIdx] : null;
-    opsAtqActuales = obtenerOpcionesAtaque(eqData.palmares, carta);
-    titulo.innerText = `⚔️ ATACA PALMARES (la IA bloqueará al confirmar)`;
-    sub.innerText = carta ? `Carta activa: ${carta.nombre}` : 'Elige tu zona de ataque:';
-    btns.innerHTML = opsAtqActuales.map((op, i) => `<button class="zona-btn" data-idx="${i}">${op.etiqueta}</button>`).join('');
-    btns.querySelectorAll('.zona-btn').forEach(btn => {
-      btn.addEventListener('click', () => jugadorEligeAtaque(Number(btn.dataset.idx)));
-    });
+    opsAtqActuales = obtenerOpcionesAtaque(eqData.palmares, cartaActiva());
   } else {
     dueloPaso = 'blq';
-    titulo.innerText = '🧱 BLOQUEA PALMARES';
     cartaAtqRiv = iaIntentarCartaPorTipo('Ataque');
     opsRivActuales = obtenerOpcionesAtaque(eqData.rival, cartaAtqRiv);
     objRivActuales = posiblesAtacantes('rival');
-    sub.innerText = '¿A quién vas a bloquear? El rival no muestra su jugada.';
-    btns.innerHTML = objRivActuales.map((o, i) => {
-      const m = obtenerBloqueadorReal('palmares', o.zona).jugador;
-      return `<button class="zona-btn" data-idx="${i}">Bloquear a ${o.jugador.nombre} (${o.zona}${o.delantero ? '' : ', zaguero'})<br><small>salta ${m.nombre} · BLQ ${m.bloqueo} · ${m.res}%</small></button>`;
-    }).join('');
-    btns.querySelectorAll('.zona-btn').forEach(btn => {
-      btn.addEventListener('click', () => jugadorEligeBloqueo(Number(btn.dataset.idx)));
-    });
   }
   actualizarBannerFase(); renderPartido();
+}
+
+// Qué jugadores se iluminan ahora, qué stat usan y qué pasa al tocarlos
+function accionesJugadores() {
+  const m = new Map(), pal = eqData.palmares;
+  if (fase === 1 && sacaPalmares) {
+    m.set(pal.cancha[0], { stat: 'saque', click: avanzarFase, texto: '👆 Sacar' });
+  } else if (fase === 2 && dueloPaso === 'atq' && ctxPunto.atqKey === 'palmares') {
+    const carta = cartaActiva()?.nombre;
+    const stat = carta === 'Dejada / Amague' ? null : (carta === 'Pasada de 2da' ? 'armado' : 'ataque');
+    opsAtqActuales.forEach((op, i) => m.set(op.jugador, { stat, click: () => jugadorEligeAtaque(i), texto: `👆 Atacar (${op.zona})` }));
+    const armador = ctxPunto.armaEmergencia ? pal.libero : pal.cancha.find(p => p.rol === 'Armador');
+    if (stat === 'ataque' && armador && !m.has(armador)) m.set(armador, { stat: 'armado', texto: 'Arma la jugada' });
+  } else if (fase === 2 && dueloPaso === 'blq' && ctxPunto.atqKey === 'rival') {
+    objRivActuales.forEach((o, i) => {
+      const b = obtenerBloqueadorReal('palmares', o.zona).jugador;
+      if (!m.has(b)) m.set(b, { stat: 'bloqueo', texto: 'Puede saltar' });
+      m.set(o.jugador, { click: () => jugadorEligeBloqueo(i), texto: `👆 Bloquear (${o.zona}${o.delantero ? '' : ', zaguero'})`, nota: `salta ${b.nombre} · BLQ ${b.bloqueo}` });
+    });
+  } else if (fase === 3 && ctxPunto.blqKey === 'palmares') {
+    obtenerDefensoresPorRol(pal, sacaPalmares).forEach(d => m.set(d.jugador, { stat: 'defensa', click: avanzarFase, texto: '👆 Tirar defensa' }));
+  }
+  return m;
 }
 
 function jugadorEligeAtaque(i) {
@@ -762,7 +811,6 @@ function jugadorEligeAtaque(i) {
   const sinCarta = obtenerOpcionesAtaque(eqData.palmares, null);
   objetivoBlq = Math.random() < rivalActual.probBloqueoInteligente ? sinCarta.reduce((m, o) => mod(o.stat) > mod(m.stat) ? o : m) : azar(posiblesAtacantes('palmares'));
   eleccionBlq = zonaEspejo(objetivoBlq.zona);
-  document.getElementById('duelo-panel').style.display = 'none';
   resolverDueloFase2();
 }
 
@@ -770,7 +818,6 @@ function jugadorEligeBloqueo(i) {
   objetivoBlq = objRivActuales[i];
   eleccionBlq = zonaEspejo(objetivoBlq.zona);
   eleccionAtq = iaElegirZonaAtaque(opsRivActuales);
-  document.getElementById('duelo-panel').style.display = 'none';
   resolverDueloFase2();
 }
 
@@ -948,6 +995,8 @@ function cerrarPunto(ganoKey, motivo) {
     if (gano.sets >= ligaActual.setsParaGanar) {
       let descFinal = `${ligaActual.nombre} — ${rivalActual.ronda}`;
       let mejorasTexto = '';
+      delete progreso.sorteos[claveSorteo()];
+      guardarProgreso();
       if (ganoKey === 'palmares') {
         if (modoAmistoso) {
           const m = aplicarMejoraAmistoso();
@@ -998,22 +1047,31 @@ function iniciarSiguienteSet() {
   numSet++; sacaInicioSet = !sacaInicioSet; sacaPalmares = sacaInicioSet; marcaSaquePendiente = true; recargarUsadas(); irADraftPalmares();
 }
 
+let accionesActuales = new Map();
+
 function renderSlot(slotObj, zonaNum, esRed, activo, esSacador, eqKey, malus) {
   const p = slotObj.player, n = calcularNum(p), est = estadoRes(p.res);
   if (tienePasiva(p, 'Estable') && p.res >= 30 && p.res < 60) est.pen = '';
   const enCambio = fase === 4 && eqKey === 'palmares' && cambioPendiente !== null && !slotObj.esLibero;
-  return `<div class="slot ${esRed ? 'red' : ''} ${slotObj.esLibero ? 'libero-slot' : ''} ${activo ? 'activo' : ''} ${esSacador ? 'sacador-slot' : ''} ${enCambio ? 'intercambio' : ''}" data-eq="${eqKey}" data-idx="${slotObj.realIdx}">
+  const acc = accionesActuales.get(p);
+  const stats = [['saque', 'SAQ'], ['recepcion', 'REC'], ['armado', 'ARM'], ['ataque', 'ATQ'], ['bloqueo', 'BLQ'], ['defensa', 'DEF']].map(([k, nombre]) => {
+    const v = p[k];
+    if (acc?.stat !== k || v == null) return `<span>${nombre} ${v ?? '—'}</span>`;
+    return `<span class="stat-on">${nombre} ${v} (${mod(v) > 0 ? '+' : ''}${mod(v)})</span>`;
+  }).join('');
+  return `<div ${acc?.click ? 'role="button" tabindex="0"' : ''} class="slot ${acc ? (acc.click ? 'elegible' : 'apoyo') : ''} ${esRed ? 'red' : ''} ${slotObj.esLibero ? 'libero-slot' : ''} ${activo ? 'activo' : ''} ${esSacador ? 'sacador-slot' : ''} ${enCambio ? 'intercambio' : ''}" data-eq="${eqKey}" data-idx="${slotObj.realIdx}" data-zona="${zonaNum}">
     <div class="zona"><span>Z${zonaNum} ${esRed ? '(Red)' : '(Fondo)'}</span><span>${esSacador ? '🟡 SACA' : (slotObj.esLibero ? '🟢 LÍBERO' : p.rol)}</span></div>
     <div style="display:flex; justify-content:space-between; align-items:center;">
       <div class="nombre">${p.nombre} ${malus ? '<span style="color:#fb923c;">(-1)</span>' : ''}</div>
       <span style="font-weight:900; font-size:13px; color:${colorNum(n)};">${n}</span>
     </div>
-    <div style="color:var(--muted);">ATQ ${p.ataque ?? '—'} · BLQ ${p.bloqueo ?? '—'} · REC ${p.recepcion}</div>
+    <div class="slot-stats">${stats}</div>
     <div class="res-wrap">
       <div class="res-bar"><div class="res-fill" style="width:${Math.min(100, p.res)}%; background:${est.col};"></div></div>
       <div class="res-txt"><span>${est.txt}${est.pen}</span><span>${p.res}%</span></div>
     </div>
     <div class="pasiva-tag">★ ${p.pasiva}</div>
+    ${acc ? `<div class="accion-tag ${acc.click ? '' : 'info'}">${acc.texto}${acc.nota ? `<br><small>${acc.nota}</small>` : ''}</div>` : ''}
   </div>`;
 }
 
@@ -1069,6 +1127,7 @@ function renderPartido() {
   const rivMalus = (fase === 2 && ctxPunto.atqKey === 'rival') ? (ctxPunto.malusArm1 || {}) : {};
 
   const nvVis = obtenerCanchaVisual(riv, 'rival'), palVis = obtenerCanchaVisual(pal, 'palmares');
+  accionesActuales = accionesJugadores();
   const esSac = (vis, eq, sirve, i) => sirve && vis.slots[i].player === eq.cancha[0];
   document.getElementById('nv-fondo').innerHTML = [0,5,4].map(i => renderSlot(nvVis.slots[i], i+1, false, fase===1 && esSac(nvVis, riv, !sacaPalmares, i), esSac(nvVis, riv, !sacaPalmares, i), 'rival', rivMalus[nvVis.slots[i].player.id])).join('');
   document.getElementById('nv-red').innerHTML = [1,2,3].map(i => renderSlot(nvVis.slots[i], i+1, true, false, false, 'rival', rivMalus[nvVis.slots[i].player.id])).join('');
@@ -1080,6 +1139,13 @@ function renderPartido() {
 
   document.querySelectorAll('.slot').forEach(el => {
     el.addEventListener('click', () => completarCambio(el.dataset.eq, Number(el.dataset.idx)));
+  });
+  const casillas = [...document.querySelectorAll('.slot')];
+  const jugadorDe = el => (el.dataset.eq === 'palmares' ? palVis : nvVis).slots.find((s, i) => el.dataset.zona === String(i + 1)).player;
+  casillas.filter(el => el.classList.contains('elegible')).forEach(el => {
+    const accion = accionesActuales.get(jugadorDe(el));
+    el.addEventListener('click', accion.click);
+    el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); accion.click(); } });
   });
   document.querySelectorAll('.btn-cambio').forEach(btn => {
     btn.addEventListener('click', () => iniciarCambio(Number(btn.dataset.bidx)));
@@ -1115,15 +1181,16 @@ function htmlTutorial() {
 
   return `<strong style="font-size:15px;">📖 Cómo jugar Vóley d6</strong>` +
   sec('1. Objetivo y primeros pasos', `Diriges a <b>Palmares</b>. Gana los partidos para avanzar: Quilicura → San Bernardo → A3 → A2 → A1.` + lista([
-    'Elige una liga y un rival desbloqueado.',
-    'Toca <b>Sortear quién saca</b> y luego <b>Elegir formación</b>.',
+    'Elige una liga y un rival desbloqueado, y toca <b>Confirmar equipo</b>.',
+    'Toca <b>Sortear quién saca</b>. Hasta entonces la alineación está bloqueada. Se sortea una sola vez por partido (salvo en Modo Editor).',
     `Elige tus 6 titulares, en este orden de posiciones: ${rolesR5.map((r, i) => `Z${i + 1} ${r}`).join(', ')}. El líbero entra solo.`,
     'Toca <b>Confirmar</b> y el partido empieza.']), true) +
   sec('2. Cómo se juega un punto', lista([
+    'En tu turno, los jugadores que puedes usar <b>brillan</b> y se resalta la estadística que van a usar. <b>Tócalos</b> para actuar.',
     '<b>Fase 0, preparación:</b> puedes usar 1 carta de Preparación y cambiar cartas.',
-    '<b>Fase 1, saque:</b> si sacas tú, puedes activar una carta de Saque y tirar.',
-    '<b>Fase 2, duelo en la red:</b> si atacas, eliges quién ataca. Si defiendes, eliges a quién bloquear. Ninguno ve las cartas del otro hasta que caen los dados.',
-    '<b>Fase 3, defensa:</b> si el balón pasa el bloqueo, el equipo que bloqueó intenta defenderlo. Si lo logra, contraataca.',
+    '<b>Fase 1, saque:</b> si sacas tú, puedes activar una carta de Saque y tocar a tu sacador.',
+    '<b>Fase 2, duelo en la red:</b> si atacas, tocas al jugador que ataca. Si defiendes, tocas al rival que quieres bloquear. Ninguno ve las cartas del otro hasta que caen los dados.',
+    '<b>Fase 3, defensa:</b> si el balón pasa el bloqueo, el equipo que bloqueó intenta defenderlo (toca a cualquier defensor iluminado; quién defiende es al azar). Si lo logra, contraataca.',
     '<b>Fin del punto:</b> puedes hacer cambios y tocar <b>Siguiente punto</b>.',
     'Si gana el punto el equipo que recibía, rota una posición y saca.'])) +
   sec('3. Dados y modificadores', `Cada acción es <b>1 dado de 6 caras + bonos</b>: estadística, cansancio, cartas y pasivas.` +
@@ -1222,7 +1289,8 @@ function renderPlantelInicio() {
 }
 
 document.getElementById('btn-sortear').addEventListener('click', sortearSaque);
-document.getElementById('btn-ir-draft').addEventListener('click', irADraftPalmares);
+document.getElementById('btn-confirmar-equipo').addEventListener('click', irADraftPalmares);
+document.getElementById('btn-volver-ligas').addEventListener('click', volverALigas);
 document.getElementById('btn-auto-draft').addEventListener('click', autoDraft);
 document.getElementById('btn-reset-draft').addEventListener('click', resetDraft);
 document.getElementById('btn-confirmar-draft').addEventListener('click', confirmarDraft);
@@ -1249,6 +1317,7 @@ document.getElementById('btn-modo-editor')?.addEventListener('click', (e) => {
   e.currentTarget.innerText = `🛠️ Modo Editor: ${modoEditor ? 'ON' : 'OFF'}`;
   renderRivales();
   if (document.getElementById('amistosos-panel')?.style.display === 'block') renderAmistosos();
+  if (document.getElementById('draft-screen').style.display === 'block') mostrarSorteo();
 });
 
 document.getElementById('btn-toggle-plantel')?.addEventListener('click', () => {

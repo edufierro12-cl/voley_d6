@@ -1,4 +1,4 @@
-export const mod = v => v === null ? null : v <= 59 ? -1 : v <= 69 ? 0 : v <= 79 ? 1 : v <= 89 ? 2 : 3;
+export const mod = v => v === null ? null : v <= 59 ? -1 : v <= 69 ? 0 : v <= 79 ? 1 : v <= 89 ? 2 : v <= 98 ? 3 : 4; // 99 (al máximo) = +4
 export const d6 = () => Math.floor(Math.random() * 6) + 1;
 export const azar = arr => arr[Math.floor(Math.random() * arr.length)];
 export const barajar = arr => {

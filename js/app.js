@@ -166,7 +166,7 @@ const eqData = {
 };
 
 let fase = 0;
-let ctxPunto = { calidadRec: 0, recMayorQueSaq: false, umbralDef: 6, atqKey: null, blqKey: null, rallyCount: 0, malusArm1: {} };
+let ctxPunto = { calidadRec: 0, ataqueHecho: false, recMayorQueSaq: false, umbralDef: 6, atqKey: null, blqKey: null, rallyCount: 0, malusArm1: {} };
 let dueloPaso = null, eleccionAtq = null, eleccionBlq = null, cambioPendiente = null, objetivoBlq = null;
 
 const gastos = [];
@@ -276,8 +276,10 @@ function renderReglasPartido() {
   const proxima = recargas.find(s => s > numSet);
   const html = `📋 <b>${l.nombre} · ${rivalActual.ronda}</b> — Set ${numSet}${n > 1 ? ` (gana ${n} sets, máx. ${2 * n - 1})` : ' (partido único)'} · a <b>${esFinal ? l.puntosFinal : l.puntosSet} puntos</b> con 2 de diferencia<br>
     🃏 ${textoRecarga(recargas)}${recargas.length ? (proxima ? ` · próxima recarga: <b>set ${proxima}</b>` : ' · ya no quedan recargas') : ''}`;
-  caja('reglas-partido', 'duelo-panel').innerHTML = html;
-  caja('reglas-draft', 'r5-slots').innerHTML = html + (recargas.includes(numSet) ? '<br>🔄 <b>En este set las cartas usadas vuelven al mazo.</b>' : '');
+  const draft = caja('reglas-draft', 'r5-slots');
+  draft.style.display = numSet === 1 ? '' : 'none';
+  draft.innerHTML = html;
+  return html;
 }
 
 function recargarUsadas() {
@@ -554,7 +556,7 @@ function iaRevisarCambios() {
 function obtenerCanchaVisual(eq, eqKey) {
   let arr = [...eq.cancha];
   const estaSacando = (eqKey === 'palmares') === sacaPalmares;
-  const armEn1Recibiendo = !estaSacando && arr[0]?.rol === 'Armador' && ctxPunto.rallyCount === 0;
+  const armEn1Recibiendo = !estaSacando && arr[0]?.rol === 'Armador' && ctxPunto.rallyCount === 0 && !ctxPunto.ataqueHecho;
 
   if (eq.modoNatural && !marcaSaquePendiente && !armEn1Recibiendo) {
     const del = [arr[1], arr[2], arr[3]], zag = [arr[0], arr[4], arr[5]];
@@ -720,7 +722,7 @@ function obtenerDefensoresPorRol(eq, estaSacando) {
 
 function prepararNuevoPunto() {
   fase = 0; dueloPaso = null; eleccionAtq = null; eleccionBlq = null; cambioPendiente = null;
-  ctxPunto = { calidadRec: 0, recMayorQueSaq: false, umbralDef: 6, atqKey: null, blqKey: null, rallyCount: 0, malusArm1: {} };
+  ctxPunto = { calidadRec: 0, ataqueHecho: false, recMayorQueSaq: false, umbralDef: 6, atqKey: null, blqKey: null, rallyCount: 0, malusArm1: {} };
   ['palmares', 'rival'].forEach(k => { eqData[k].prepUsado = false; eqData[k].cafeina = false; recargarMano(eqData[k]); agregarSuplenteAutomatico(k); });
   iaIntentarPrep();
   actualizarBannerFase(); renderPartido();
@@ -749,9 +751,8 @@ function actualizarBannerFase() {
   } else if (fase === 3) {
     const defSoyYo = ctxPunto.blqKey === 'palmares';
     t.innerHTML = `<span class="turno-chip" style="background:${defSoyYo?'#1d4ed8':'#b91c1c'}">${defSoyYo?'DEFIENDES':'DEFIENDE IA'}</span> SET ${numSet} · FASE 3 (umbral ${ctxPunto.umbralDef})`;
-    d.innerText = defSoyYo ? 'Activa una carta de Defensa si quieres y toca a un jugador iluminado para tirar (quién defiende sigue siendo al azar).' : `${eqData.rival.nombre} intentará defender.`;
+    d.innerText = defSoyYo ? 'Activa una carta de Defensa si quieres y tira. Quién defiende sale al azar.' : `${eqData.rival.nombre} intentará defender.`;
     b.innerText = '🛡️ Tirar Defensa';
-    if (defSoyYo) b.style.display = 'none';
   } else {
     t.innerHTML = `FIN DE PUNTO (SET ${numSet})`;
     d.innerText = 'Cambios FIVB (⇄) habilitados ahora si quieres rotar suplentes.';
@@ -800,7 +801,7 @@ function accionesJugadores() {
       m.set(o.jugador, { click: () => jugadorEligeBloqueo(i), texto: `👆 Bloquear (${o.zona}${o.delantero ? '' : ', zaguero'})`, nota: `salta ${b.nombre} · BLQ ${b.bloqueo}` });
     });
   } else if (fase === 3 && ctxPunto.blqKey === 'palmares') {
-    obtenerDefensoresPorRol(pal, sacaPalmares).forEach(d => m.set(d.jugador, { stat: 'defensa', click: avanzarFase, texto: '👆 Tirar defensa' }));
+    obtenerDefensoresPorRol(pal, sacaPalmares).forEach(d => m.set(d.jugador, { stat: 'defensa', texto: 'Puede defender' }));
   }
   return m;
 }
@@ -920,6 +921,7 @@ function resolverDueloFase2() {
   const bloqDel = bloqInfo.jugador;
 
   log((blqKey === 'palmares' ? '🎯 Tú elegiste' : '🎯 La IA eligió') + ' bloquear a <b>' + objetivoBlq.jugador.nombre + '</b><br>⚔️ Ataca: <b>' + eleccionAtq.jugador.nombre + '</b> (' + eleccionAtq.zona + ', ' + eqAtq.nombre + ')<br>🧱 Bloquea: <b>' + bloqDel.nombre + '</b> (' + bloqInfo.zona + ', ' + eqBlq.nombre + ')<br>' + (adivino ? '✅ <b>Acierto</b>: atacó el elegido (+1 al bloqueo)' : '❌ <b>Fallo</b>: atacó otro, bloquea quien está al frente (-1)'));
+  ctxPunto.ataqueHecho = true; // ya pasó el ataque: cada uno va a su posición
   const dadoAtq = d6(), dadoBlq = d6();
 
   gastarRes(eleccionAtq.jugador, COSTOS.accion, eqAtq, false, true);
@@ -1102,7 +1104,7 @@ function renderBanquillo() {
     <div style="color:var(--muted);">SAQ ${p.saque ?? '—'} · ARM ${p.armado} · DEF ${p.defensa}</div>
     <div class="pasiva-tag">★ ${p.pasiva}</div>
   </div>`;
-  panel.innerHTML = ['palmares', 'rival'].map(k => {
+  panel.innerHTML = `<div style="font-size:12px; line-height:1.6;">${renderReglasPartido()}</div>` + ['palmares', 'rival'].map(k => {
     const eq = eqData[k], fuera = centralFuera(k);
     const lista = eq.banca.map(p => tarjeta(p, 'Suplente'));
     if (fuera) lista.push(tarjeta(fuera, 'Sale por el líbero'));
@@ -1112,7 +1114,6 @@ function renderBanquillo() {
 }
 
 function renderPartido() {
-  renderReglasPartido();
   const pal = eqData.palmares, riv = eqData.rival, sacEq = sacaPalmares ? pal : riv;
   document.getElementById('sacador-top').innerText = `Saca: ${sacEq.cancha[0].nombre} (${sacEq.nombre})`;
   document.getElementById('score-top').innerHTML =
@@ -1190,7 +1191,7 @@ function htmlTutorial() {
     '<b>Fase 0, preparación:</b> puedes usar 1 carta de Preparación y cambiar cartas.',
     '<b>Fase 1, saque:</b> si sacas tú, puedes activar una carta de Saque y tocar a tu sacador.',
     '<b>Fase 2, duelo en la red:</b> si atacas, tocas al jugador que ataca. Si defiendes, tocas al rival que quieres bloquear. Ninguno ve las cartas del otro hasta que caen los dados.',
-    '<b>Fase 3, defensa:</b> si el balón pasa el bloqueo, el equipo que bloqueó intenta defenderlo (toca a cualquier defensor iluminado; quién defiende es al azar). Si lo logra, contraataca.',
+    '<b>Fase 3, defensa:</b> si el balón pasa el bloqueo, el equipo que bloqueó intenta defenderlo (quién defiende sale al azar, no se elige). Si lo logra, contraataca.',
     '<b>Fin del punto:</b> puedes hacer cambios y tocar <b>Siguiente punto</b>.',
     'Si gana el punto el equipo que recibía, rota una posición y saca.'])) +
   sec('3. Dados y modificadores', `Cada acción es <b>1 dado de 6 caras + bonos</b>: estadística, cansancio, cartas y pasivas.` +

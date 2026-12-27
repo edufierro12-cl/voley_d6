@@ -116,3 +116,7 @@
   .accion-tag { margin-top: 5px; background: #facc15; color: #0f172a; font-weight: 900; border-radius: 5px; padding: 3px 5px; text-align: center; font-size: 11px; }
   .accion-tag.info { background: #422006; color: #fde68a; }
   #draft-grid.bloqueado { opacity: 0.35; pointer-events: none; }
+  .accion-box { margin-bottom: 12px; }
+  .accion-box #btn-fase { width: 100%; padding: 14px; font-size: 15px; }
+  #accion-hint { display: none; border: 2px dashed #facc15; color: #fde68a; border-radius: 8px; padding: 12px; text-align: center; font-weight: 800; font-size: 13px; }
+  #btn-fase[style*="display: none"] + #accion-hint { display: block; }

@@ -88,3 +88,41 @@ export function calcularMalusArmadorEn1Recepcion(eq) {
   }
   return malus;
 }
+
+// ===== IA DE BLOQUEO CON MEMORIA (una memoria por equipo rival) =====
+export const memoriaNueva = () => ({ total: {}, despues: {}, ultimo: null });
+
+// opciones: [{ rol, amenaza, ... }]. No mira la jugada actual: solo lo que ve y lo que recuerda.
+export function probabilidadesBloqueo(opciones, memoria = memoriaNueva()) {
+  const normalizar = v => { const t = v.reduce((a, b) => a + b, 0); return v.map(x => x / t); };
+  // 1) Por nivel: el mejor atacante es el más probable, pero el segundo también cuenta. Empates parejos.
+  const nivel = normalizar(opciones.map(o => Math.exp(o.amenaza)));
+  // 2) Por historial: a quién usas en general y, con más peso, a quién usas después del último que usaste.
+  const veces = opciones.map(o => (memoria.total[o.rol] || 0) + 2 * (memoria.despues[memoria.ultimo]?.[o.rol] || 0));
+  const muestras = veces.reduce((a, b) => a + b, 0);
+  if (!muestras) return nivel;
+  const habito = normalizar(veces.map(v => v + 0.25));
+  const peso = Math.min(0.65, muestras / (muestras + 6)); // mientras más te conoce, más pesa el historial
+  const mezcla = nivel.map((n, i) => (1 - peso) * n + peso * habito[i]);
+  return normalizar(mezcla.map(p => Math.pow(p, 1.5))); // se inclina por lo más probable sin ser predecible
+}
+
+export function elegirBloqueo(opciones, memoria) {
+  const probs = probabilidadesBloqueo(opciones, memoria);
+  let r = Math.random();
+  for (let i = 0; i < opciones.length; i++) { r -= probs[i]; if (r < 0) return opciones[i]; }
+  return opciones[opciones.length - 1];
+}
+
+export function recordarAtaque(memoria, rol) {
+  // lo antiguo va pesando menos, así se adapta si cambias de estilo
+  const olvidar = tabla => Object.keys(tabla).forEach(k => { tabla[k] *= 0.95; });
+  olvidar(memoria.total);
+  memoria.total[rol] = (memoria.total[rol] || 0) + 1;
+  if (memoria.ultimo) {
+    const t = memoria.despues[memoria.ultimo] ??= {};
+    olvidar(t);
+    t[rol] = (t[rol] || 0) + 1;
+  }
+  memoria.ultimo = rol;
+}

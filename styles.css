@@ -267,3 +267,16 @@
     #match-screen .board { grid-template-columns: 44% minmax(0, 1fr); }
     .court-wrap { --cw: min(calc((100dvh - 112px) / 5.5), calc((44vw - 200px) / 3)); }
   }
+
+#escena { position: fixed; inset: 0; z-index: 2000; background: var(--bg); display: flex; overflow: auto; padding: 16px; }
+.escena-caja { margin: auto; max-width: 520px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 24px; line-height: 1.6; }
+.escena-botones { display: flex; gap: 12px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+#escena.portada { background: #06101f; padding: 0; }
+.portada .escena-caja { position: relative; max-width: none; width: min(100vw, 177.7vh); padding: 0; border: 0; background: none; }
+.portada img { display: block; width: 100%; }
+.portada .escena-botones { position: absolute; top: 75%; left: 0; right: 0; margin: 0; }
+.portada button { font-size: clamp(14px, 2vw, 26px); padding: .5em 2.2em; background: #f97316; color: #111827; border: 2px solid #fff; }
+#globo { position: fixed; z-index: 1500; left: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); background: #fff; color: #0f172a; border: 3px solid var(--gold); border-radius: 16px; padding: 14px; font-size: 14px; line-height: 1.5; }
+#globo.arriba { bottom: auto; top: 16px; }
+#globo p { margin: 0 0 10px; }
+.tuto-foco { outline: 3px solid var(--gold) !important; outline-offset: 2px; }

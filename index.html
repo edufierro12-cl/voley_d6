@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Vóley d6 — Palmares (Modo Historia)</title>
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
 
   <div style="margin-top:12px; text-align:left;">
     <button id="btn-toggle-plantel" type="button" class="sec">👥 Ver plantel y pasivas</button>
-    <div id="plantel-inicio" class="draft-grid" style="display:none; margin-top:10px;"></div>
+    <div id="plantel-inicio" class="cartas-grid" style="display:none; margin-top:10px;"></div>
   </div>
 
   <div style="margin-top:12px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -84,25 +84,34 @@
 
   <div class="board">
     <div class="panel court-wrap">
-      <div class="court-label">
-        <span><span class="badge-team badge-red" id="nv-badge">RIVAL</span> <span id="nv-modo" style="font-size:10px; color:#fbbf24;"></span></span>
-        <span id="nv-info">Química: 75 | Sacando: No</span>
+      <div class="equipo">
+        <div class="eq-lado">
+          <div class="court-label">
+            <span><span class="badge-team badge-red" id="nv-badge">RIVAL</span> <span id="nv-modo" style="font-size:10px; color:#fbbf24;"></span></span>
+            <span id="nv-info">Química: 75 | Sacando: No</span>
+          </div>
+          <div class="banca-row" id="nv-banca"></div>
+        </div>
+        <div class="eq-cartas">
+          <div class="cancha" id="nv-fondo"></div>
+          <div class="cancha" id="nv-red"></div>
+        </div>
       </div>
-      <div class="cancha" id="nv-fondo"></div>
-      <div class="cancha" id="nv-red"></div>
-      <div class="banca-row" id="nv-banca"></div>
 
       <div class="net" title="RED"></div>
 
-      <div class="court-label">
-        <span><span class="badge-team badge-blue">PALMARES</span> <span id="pal-modo" style="font-size:10px; color:#fbbf24;"></span></span>
-        <span id="pal-info">Química: 82 | Sacando: Sí</span>
-      </div>
-      <div class="cancha" id="pal-red"></div>
-      <div class="cancha" id="pal-fondo"></div>
-      <div class="banca-linea">
-        <button class="sec mini" id="btn-banquillo" type="button">🪑 Ver banquillo</button>
-        <div class="banca-row" id="pal-banca"></div>
+      <div class="equipo">
+        <div class="eq-lado">
+          <div class="court-label">
+            <span><span class="badge-team badge-blue">PALMARES</span> <span id="pal-modo" style="font-size:10px; color:#fbbf24;"></span></span>
+            <span id="pal-info">Química: 82 | Sacando: Sí</span>
+          </div>
+          <div class="banca-row" id="pal-banca"></div>
+        </div>
+        <div class="eq-cartas">
+          <div class="cancha" id="pal-red"></div>
+          <div class="cancha" id="pal-fondo"></div>
+        </div>
       </div>
     </div>
 
@@ -139,6 +148,6 @@
   </div>
 </div>
 
-<script type="module" src="./js/app.js?v=5"></script>
+<script type="module" src="./js/app.js?v=6"></script>
 </body>
 </html>

@@ -276,7 +276,14 @@
 .portada img { display: block; width: 100%; }
 .portada .escena-botones { position: absolute; top: 75%; left: 0; right: 0; margin: 0; }
 .portada button { font-size: clamp(14px, 2vw, 26px); padding: .5em 2.2em; background: #f97316; color: #111827; border: 2px solid #fff; }
-#globo { position: fixed; z-index: 1500; left: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); background: #fff; color: #0f172a; border: 3px solid var(--gold); border-radius: 16px; padding: 14px; font-size: 14px; line-height: 1.5; }
-#globo.arriba { bottom: auto; top: 16px; }
-#globo p { margin: 0 0 10px; }
+#globo { position: fixed; z-index: 1500; left: 8px; top: 8px; width: min(320px, calc(100vw - 16px)); background: #fff; color: #0f172a; border: 3px solid var(--gold); border-radius: 14px; padding: 12px 14px; font-size: 13.5px; line-height: 1.45; box-shadow: 0 10px 30px #000a; }
+#globo p { margin: 0 0 8px; }
+#globo .globo-pista { font-size: 12px; font-weight: 800; color: #b45309; }
+#globo::after { content: ''; position: absolute; width: 14px; height: 14px; background: var(--gold); transform: rotate(45deg); }
+#globo[data-lado="der"]::after { left: -10px; top: calc(var(--fy) - 10px); }
+#globo[data-lado="izq"]::after { right: -10px; top: calc(var(--fy) - 10px); }
+#globo[data-lado="abajo"]::after { top: -10px; left: calc(var(--fx) - 10px); }
+#globo[data-lado="arriba"]::after { bottom: -10px; left: calc(var(--fx) - 10px); }
+#globo.llama { animation: globo-llama .35s; }
+@keyframes globo-llama { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
 .tuto-foco { outline: 3px solid var(--gold) !important; outline-offset: 2px; }

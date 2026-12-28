@@ -171,19 +171,15 @@ let ctxPunto = { calidadRec: 0, ataqueHecho: false, recMayorQueSaq: false, umbra
 let dueloPaso = null, eleccionAtq = null, eleccionBlq = null, cambioPendiente = null, objetivoBlq = null;
 
 const gastos = [];
+let htmlEnergia = '';
 function anotarGasto(p, cant) {
   if (!p || cant <= 0) return;
   const clave = `Set ${numSet} · ${eqData.palmares.pts}-${eqData.rival.pts}`;
   let g = gastos[0];
   if (!g || g.clave !== clave) { g = { clave, p: [], r: [] }; gastos.unshift(g); }
   g[p.id[0] === 'p' ? 'p' : 'r'].push(`${p.nombre} <b>-${cant}</b> (queda ${p.res - cant}%)`);
-  let el = document.getElementById('panel-energia');
-  if (!el) {
-    el = document.createElement('div'); el.id = 'panel-energia'; el.className = 'panel';
-    el.style.cssText = 'margin-top:12px;max-height:260px;overflow-y:auto;font-size:12px';
-    document.getElementById('match-screen').appendChild(el);
-  }
-  el.innerHTML = '<strong>🔋 Gasto de energía (tester)</strong>' + gastos.map(x => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;border-top:1px solid #334155"><div><b style="color:#60a5fa">${x.clave} · Palmares</b><br>${x.p.join('<br>') || '—'}</div><div><b style="color:#f87171">${eqData.rival.nombre}</b><br>${x.r.join('<br>') || '—'}</div></div>`).join('');
+  // se muestra dentro del banquillo para no alargar la pantalla del partido
+  htmlEnergia = '<details style="clear:both; margin-top:12px; font-size:12px;"><summary style="cursor:pointer; font-weight:800;">🔋 Gasto de energía (tester)</summary>' + gastos.map(x => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;border-top:1px solid #334155"><div><b style="color:#60a5fa">${x.clave} · Palmares</b><br>${x.p.join('<br>') || '—'}</div><div><b style="color:#f87171">${eqData.rival.nombre}</b><br>${x.r.join('<br>') || '—'}</div></div>`).join('') + '</details>';
 }
 
 function gastarRes(p, cant, eq, esDefSinBloqueo = false, descansarBanca = true, carta = null) {
@@ -452,17 +448,7 @@ function renderDraft() {
   const grid = document.getElementById('draft-grid');
   grid.innerHTML = poolPalmares.filter(p => p.rol !== 'Libero').map(p => {
     const selIdx = seleccionados.findIndex(x => x && x.id === p.id);
-    const n = calcularNum(p), r = resGlobal[p.id], est = estadoRes(r);
-    return `<div class="p-card ${selIdx >= 0 ? 'selected' : ''}" data-id="${p.id}">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span><span class="p-role ${p.rol}">${p.rol}</span> ${selIdx >= 0 ? `<b style="color:#4ade80">[Z${selIdx+1}]</b>` : ''}</span>
-        <span style="font-size:16px; font-weight:900; color:${colorNum(n)};">${n}</span>
-      </div>
-      <div style="font-weight:800; font-size:13px; margin-top:2px;">${p.nombre} <span style="font-size:10.5px; color:${est.col};">(${r}%)</span></div>
-      <div style="color:var(--muted); margin:3px 0;">ATQ ${p.ataque} · BLQ ${p.bloqueo} · REC ${p.recepcion}</div>
-      <div style="color:var(--muted);">SAQ ${p.saque} · ARM ${p.armado} · DEF ${p.defensa}</div>
-      <div class="pasiva-tag">★ ${p.pasiva}</div>
-    </div>`;
+    return cartaJugador(p, { res: resGlobal[p.id], arriba: selIdx >= 0 ? `✅ Titular Z${selIdx+1}` : 'Disponible', clases: `p-card ${selIdx >= 0 ? 'selected' : ''}`, attrs: `data-id="${p.id}"` });
   }).join('');
   grid.querySelectorAll('.p-card').forEach(el => {
     el.addEventListener('click', () => toggleJugador(el.dataset.id));
@@ -1096,68 +1082,75 @@ function iniciarSiguienteSet() {
 
 let accionesActuales = new Map();
 
-function renderSlot(slotObj, zonaNum, esRed, activo, esSacador, eqKey, malus) {
-  const p = slotObj.player, n = calcularNum(p), est = estadoRes(p.res);
-  if (tienePasiva(p, 'Estable') && p.res >= 30 && p.res < 60) est.pen = '';
-  const enCambio = fase === 4 && eqKey === 'palmares' && cambioPendiente !== null && !slotObj.esLibero;
-  const acc = accionesActuales.get(p);
+// La misma carta se usa en la cancha, la formación, el plantel y el banquillo
+function cartaJugador(p, { res = p.res, arriba = '', derecha = '', libero = false, malus = false, acc = null, clases = '', attrs = '' } = {}) {
+  const n = calcularNum(p), est = estadoRes(res);
+  if (tienePasiva(p, 'Estable') && res >= 30 && res < 60) est.pen = '';
   const stats = [['saque', 'SAQ'], ['recepcion', 'REC'], ['armado', 'ARM'], ['ataque', 'ATQ'], ['bloqueo', 'BLQ'], ['defensa', 'DEF']].map(([k, nombre]) => {
     const v = p[k];
     if (acc?.stat !== k || v == null) return `<span>${nombre}<b>${v ?? '—'}</b></span>`;
-    return `<span class="stat-on">${nombre} ${v} (${mod(v) > 0 ? '+' : ''}${mod(v)})</span>`;
+    return `<span class="stat-on">${nombre}<b>${v}<small> ${mod(v) > 0 ? '+' : ''}${mod(v)}</small></b></span>`;
   }).join('');
-  return `<div ${acc?.click ? 'role="button" tabindex="0"' : ''} class="slot ${acc ? (acc.click ? 'elegible' : 'apoyo') : ''} ${esRed ? 'red' : ''} ${slotObj.esLibero ? 'libero-slot' : ''} ${activo ? 'activo' : ''} ${esSacador ? 'sacador-slot' : ''} ${enCambio ? 'intercambio' : ''}" data-eq="${eqKey}" data-idx="${slotObj.realIdx}" data-zona="${zonaNum}">
-    <div class="zona"><span>Z${zonaNum} ${esRed ? 'Red' : 'Fondo'}</span><span>${esSacador ? '🟡 SACA' : ''}</span></div>
+  return `<div ${attrs} class="carta-j ${libero ? 'libero' : ''} ${clases}"><div class="cj">
+    <div class="zona"><span>${arriba}</span><span>${derecha}</span></div>
     <div class="cj-head">
-      <div><div class="nombre">${p.nombre} ${malus ? '<span style="color:#fb923c;">(-1)</span>' : ''}</div><div class="cj-rol">${slotObj.esLibero ? '🟢 Líbero' : p.rol}</div></div>
+      <div class="cj-id"><div class="nombre">${p.nombre}${malus ? ' <span style="color:#fb923c;">-1</span>' : ''}</div><span class="p-role cj-rol ${p.rol}">${p.rol === 'Libero' ? 'Líbero' : p.rol}</span></div>
       <div class="cj-media" style="color:${colorNum(n)};">${n}</div>
     </div>
-    <div class="cj-foto" aria-hidden="true">👤</div>
+    <div class="cj-foto"><span aria-hidden="true">👤</span>${acc ? `<div class="accion-tag ${acc.click ? '' : 'info'}">${acc.texto}${acc.nota ? `<small>${acc.nota}</small>` : ''}</div>` : ''}</div>
     <div class="slot-stats">${stats}</div>
     <div class="res-wrap">
-      <div class="res-bar"><div class="res-fill" style="width:${Math.min(100, p.res)}%; background:${est.col};"></div></div>
-      <div class="res-txt"><span>${est.txt}${est.pen}</span><span>${p.res}%</span></div>
+      <div class="res-bar"><div class="res-fill" style="width:${Math.min(100, res)}%; background:${est.col};"></div></div>
+      <div class="res-txt"><span>${est.txt}${est.pen}</span><span>${res}%</span></div>
     </div>
     <div class="pasiva-tag" title="${p.pasiva}">★ ${p.pasiva}</div>
-    ${acc ? `<div class="accion-tag ${acc.click ? '' : 'info'}">${acc.texto}${acc.nota ? `<br><small>${acc.nota}</small>` : ''}</div>` : ''}
-  </div>`;
+  </div></div>`;
+}
+
+function renderSlot(slotObj, zonaNum, esRed, activo, esSacador, eqKey, malus) {
+  const p = slotObj.player, acc = accionesActuales.get(p);
+  const enCambio = fase === 4 && eqKey === 'palmares' && cambioPendiente !== null && !slotObj.esLibero;
+  return cartaJugador(p, {
+    arriba: `Z${zonaNum} ${esRed ? 'Red' : 'Fondo'}`, derecha: esSacador ? '🟡 SACA' : '', libero: slotObj.esLibero, malus, acc,
+    clases: `slot ${acc ? (acc.click ? 'elegible' : 'apoyo') : ''} ${esRed ? 'red' : ''} ${activo ? 'activo' : ''} ${esSacador ? 'sacador-slot' : ''} ${enCambio ? 'intercambio' : ''}`,
+    attrs: `${acc?.click ? 'role="button" tabindex="0"' : ''} data-eq="${eqKey}" data-idx="${slotObj.realIdx}" data-zona="${zonaNum}"`
+  });
 }
 
 function renderBanca(eqKey, liberoEnCancha, centralEnBanca) {
-  const eq = eqData[eqKey], puedeCambiar = eqKey === 'palmares' && fase === 4 && eq.cambiosSet < 6;
-  const sups = eq.banca.map((p, idx) => `
-    <span class="banca-pill suplente">
-      ${p.nombre} (${p.rol} · ${p.res}%)
-      ${eqKey === 'palmares' ? `<button class="sec mini btn-cambio" data-bidx="${idx}" ${!puedeCambiar?'disabled':''}>${cambioPendiente===idx?'Cancelar':'⇄'}</button>` : ''}
-    </span>`).join('');
-  const pillLibero = (liberoEnCancha && centralEnBanca)
-    ? `<span class="banca-pill" style="border-color:#d97706; color:#fde68a;">Banca (por Líbero): <b>${centralEnBanca.nombre}</b> (RES ${centralEnBanca.res}%) · Cambios: <b>${eq.cambiosSet}/6</b></span>`
-    : `<span class="banca-pill">Líbero: <b>${eq.libero.nombre}</b> (RES ${eq.libero.res}) · Cambios: <b>${eq.cambiosSet}/6</b></span>`;
-  return `${pillLibero}${sups}`;
+  const eq = eqData[eqKey], mio = eqKey === 'palmares', puedeCambiar = mio && fase === 4 && eq.cambiosSet < 6;
+  const libero = (liberoEnCancha && centralEnBanca)
+    ? `<span class="banca-pill" style="border-color:#d97706; color:#fde68a;">Sale por líbero: <b>${centralEnBanca.nombre}</b> ${centralEnBanca.res}%</span>`
+    : `<span class="banca-pill">Líbero: <b>${eq.libero.nombre}</b> ${eq.libero.res}%</span>`;
+  const sups = eq.banca.map((p, idx) => {
+    const texto = `<b>${p.nombre}</b><small>${p.rol.slice(0, 3)} ${p.res}%</small>`;
+    return mio
+      ? `<button type="button" class="chip btn-cambio ${cambioPendiente === idx ? 'elegido' : ''}" data-bidx="${idx}" title="${p.nombre} · ${p.rol}" ${!puedeCambiar ? 'disabled' : ''}>${texto}</button>`
+      : `<span class="chip" title="${p.nombre} · ${p.rol}">${texto}</span>`;
+  }).join('');
+  const boton = mio ? `<button class="sec mini" id="btn-banquillo" type="button" title="Ver banquillo">${banquilloAbierto() ? '🙈' : '🪑'} Ver</button>` : '';
+  return `<div class="banca-linea">${boton}${libero}</div><div class="chips">${sups}</div>`;
+}
+
+const banquilloAbierto = () => document.getElementById('banquillo-panel').style.display !== 'none';
+function alternarBanquillo() {
+  document.getElementById('banquillo-panel').style.display = banquilloAbierto() ? 'none' : 'block';
+  renderPartido();
 }
 
 // Banquillo ampliado: suplentes, líbero y central reemplazado, con sus stats y pasivas
 function renderBanquillo() {
   const panel = document.getElementById('banquillo-panel');
   if (panel.style.display === 'none') return;
-  const tarjeta = (p, estado) => `<div class="p-card">
-    <div style="display:flex; justify-content:space-between;">
-      <span><span class="p-role ${p.rol}">${p.rol}</span> <span style="font-size:10.5px; color:#fde68a;">${estado}</span></span>
-      <b style="color:${colorNum(calcularNum(p))};">${calcularNum(p)}</b>
-    </div>
-    <div style="font-weight:800; margin-top:4px;">${p.nombre} <span style="font-size:10.5px; color:${estadoRes(p.res).col};">(${p.res}%)</span></div>
-    <div style="color:var(--muted); margin:3px 0;">ATQ ${p.ataque ?? '—'} · BLQ ${p.bloqueo ?? '—'} · REC ${p.recepcion}</div>
-    <div style="color:var(--muted);">SAQ ${p.saque ?? '—'} · ARM ${p.armado} · DEF ${p.defensa}</div>
-    <div class="pasiva-tag">★ ${p.pasiva}</div>
-  </div>`;
+  const tarjeta = (p, estado) => cartaJugador(p, { arriba: estado });
   panel.innerHTML = `<button type="button" class="sec mini" id="btn-cerrar-banquillo">✖ Cerrar</button><div style="font-size:12px; line-height:1.6;">${renderReglasPartido()}</div>` + ['palmares', 'rival'].map(k => {
     const eq = eqData[k], fuera = centralFuera(k);
     const lista = eq.banca.map(p => tarjeta(p, 'Suplente'));
     if (fuera) lista.push(tarjeta(fuera, 'Sale por el líbero'));
     else lista.push(tarjeta(eq.libero, 'Líbero'));
-    return `<strong style="display:block; margin-top:8px; color:${eq.color};">Banquillo de ${eq.nombre}</strong><div class="draft-grid">${lista.join('')}</div>`;
-  }).join('');
-  document.getElementById('btn-cerrar-banquillo').addEventListener('click', () => document.getElementById('btn-banquillo').click());
+    return `<strong style="display:block; margin-top:8px; color:${eq.color};">Banquillo de ${eq.nombre}</strong><div class="cartas-grid">${lista.join('')}</div>`;
+  }).join('') + htmlEnergia;
+  document.getElementById('btn-cerrar-banquillo').addEventListener('click', alternarBanquillo);
 }
 
 function renderPartido() {
@@ -1183,7 +1176,7 @@ function renderPartido() {
 
   document.getElementById('pal-red').innerHTML = [3,2,1].map(i => renderSlot(palVis.slots[i], i+1, true, false, false, 'palmares', palMalus[palVis.slots[i].player.id])).join('');
   document.getElementById('pal-fondo').innerHTML = [4,5,0].map(i => renderSlot(palVis.slots[i], i+1, false, fase===1 && esSac(palVis, pal, sacaPalmares, i), esSac(palVis, pal, sacaPalmares, i), 'palmares', palMalus[palVis.slots[i].player.id])).join('');
-  document.getElementById('pal-banca').innerHTML = renderBanca('palmares', palVis.liberoEnCancha, palVis.centralEnBanca) + '<div style="width:100%;padding:8px;border-radius:6px;font-size:13px;font-weight:800;border:2px solid ' + (fase === 4 && pal.cambiosSet < 6 ? '#22c55e;color:#bbf7d0' : '#475569;color:#94a3b8') + '">' + (pal.cambiosSet >= 6 ? '🚫 Sin cambios disponibles en este set' : fase !== 4 ? '⏳ Cambios cerrados: se abren al terminar el punto' : cambioPendiente !== null ? '👆 Ahora toca al titular que sale' : '🔄 AHORA puedes cambiar (quedan ' + (6 - pal.cambiosSet) + '): aprieta ⇄ en el suplente y luego toca al titular') + '</div>';
+  document.getElementById('pal-banca').innerHTML = renderBanca('palmares', palVis.liberoEnCancha, palVis.centralEnBanca) + '<div class="aviso-cambios" style="border-color:' + (fase === 4 && pal.cambiosSet < 6 ? '#22c55e;color:#bbf7d0' : '#475569;color:#94a3b8') + '">' + (pal.cambiosSet >= 6 ? '🚫 Sin cambios en este set' : fase !== 4 ? '⏳ Cambios al terminar el punto' : cambioPendiente !== null ? '👆 Toca al titular que sale' : '🔄 Puedes cambiar: toca un suplente') + '</div>';
 
   document.querySelectorAll('.slot').forEach(el => {
     el.addEventListener('click', () => completarCambio(el.dataset.eq, Number(el.dataset.idx)));
@@ -1195,6 +1188,7 @@ function renderPartido() {
     el.addEventListener('click', accion.click);
     el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); accion.click(); } });
   });
+  document.getElementById('btn-banquillo').addEventListener('click', alternarBanquillo);
   document.querySelectorAll('.btn-cambio').forEach(btn => {
     btn.addEventListener('click', () => iniciarCambio(Number(btn.dataset.bidx)));
   });
@@ -1264,8 +1258,8 @@ function htmlTutorial() {
     'El líbero reemplaza solo a un central del fondo (salvo cuando ese central saca). El central que sale recupera 5 por punto.',
     'Entre sets todos recuperan +25.'])) +
   sec('7. Cambios y banquillo', lista([
-    'En cada punto entra al banquillo un suplente al azar. Míralo con <b>Ver banquillo</b>.',
-    'Los cambios se hacen solo al terminar un punto: toca ⇄ en el suplente y luego el titular.',
+    'En cada punto entra al banquillo un suplente al azar. Míralo con <b>🪑 Ver</b>.',
+    'Los cambios se hacen solo al terminar un punto: toca al suplente y luego al titular.',
     'Máximo 6 por set. Un jugador solo puede volver por quien lo reemplazó, una vez.'])) +
   sec('8. Cartas', `Mazo de 50 cartas y hasta ${MAX_MANO} en la mano; se rellena en cada punto.` + lista([
     'Toca una carta para activarla y tócala otra vez para quitarla. Las de Preparación se usan al instante.',
@@ -1323,19 +1317,7 @@ function renderUltimasMejoras() {
 function renderPlantelInicio() {
   const cont = document.getElementById('plantel-inicio');
   if (!cont) return;
-  cont.innerHTML = poolPalmares.map(p => {
-    const n = calcularNum(p);
-    return `<div class="p-card">
-      <div style="display:flex; justify-content:space-between;">
-        <span class="p-role ${p.rol}">${p.rol}</span>
-        <b style="color:${colorNum(n)};">${n}</b>
-      </div>
-      <div style="font-weight:800; margin-top:4px;">${p.nombre}</div>
-      <div style="color:var(--muted); font-size:11px;">SAQ ${p.saque ?? '—'} · REC ${p.recepcion} · ARM ${p.armado}</div>
-      <div style="color:var(--muted); font-size:11px;">ATQ ${p.ataque ?? '—'} · BLQ ${p.bloqueo ?? '—'} · DEF ${p.defensa}</div>
-      <div class="pasiva-tag">★ ${p.pasiva}</div>
-    </div>`;
-  }).join('');
+  cont.innerHTML = poolPalmares.map(p => cartaJugador(p, { res: resMax(p) })).join('');
 }
 
 document.getElementById('btn-sortear').addEventListener('click', sortearSaque);
@@ -1345,13 +1327,6 @@ document.getElementById('btn-auto-draft').addEventListener('click', autoDraft);
 document.getElementById('btn-reset-draft').addEventListener('click', resetDraft);
 document.getElementById('btn-confirmar-draft').addEventListener('click', confirmarDraft);
 document.getElementById('btn-fase').addEventListener('click', avanzarFase);
-document.getElementById('btn-banquillo').addEventListener('click', e => {
-  const panel = document.getElementById('banquillo-panel');
-  const abrir = panel.style.display === 'none';
-  panel.style.display = abrir ? 'block' : 'none';
-  e.currentTarget.innerText = abrir ? '🙈 Ocultar banquillo' : '🪑 Ver banquillo';
-  renderBanquillo();
-});
 const confirmarSalida = abrir => {
   document.getElementById('confirmar-salida').style.display = abrir ? 'flex' : 'none';
   document.getElementById('btn-reload').style.display = abrir ? 'none' : '';
@@ -1382,8 +1357,8 @@ document.getElementById('btn-modo-editor')?.addEventListener('click', (e) => {
 document.getElementById('btn-toggle-plantel')?.addEventListener('click', () => {
   const cont = document.getElementById('plantel-inicio');
   if (!cont) return;
-  const mostrar = cont.style.display !== 'grid';
-  cont.style.display = mostrar ? 'grid' : 'none';
+  const mostrar = cont.style.display !== 'flex';
+  cont.style.display = mostrar ? 'flex' : 'none';
   if (mostrar) renderPlantelInicio();
 });
 

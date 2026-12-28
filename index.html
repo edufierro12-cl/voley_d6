@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Vóley d6 — Palmares (Modo Historia)</title>
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -80,24 +80,7 @@
 
 <!-- PANTALLA 2: PARTIDO -->
 <div id="match-screen">
-  <div class="fase-banner">
-    <div>
-      <div class="fase-titulo" id="fase-titulo">FASE 0</div>
-      <div class="fase-desc" id="fase-desc">—</div>
-    </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="sec" id="btn-reload" type="button">↺ Volver a Ligas</button>
-    </div>
-  </div>
-
-  <div id="duelo-panel">
-    <div id="duelo-titulo">DUELO EN LA RED</div>
-    <div id="duelo-sub">—</div>
-    <div class="duelo-btns" id="duelo-btns"></div>
-  </div>
-
-  <button class="sec" id="btn-banquillo" type="button">🪑 Ver banquillo</button>
-  <div id="banquillo-panel" class="panel" style="display:none; margin:8px 0;"></div>
+  <div id="banquillo-panel" class="panel" style="display:none;"></div>
 
   <div class="board">
     <div class="panel court-wrap">
@@ -117,10 +100,27 @@
       </div>
       <div class="cancha" id="pal-red"></div>
       <div class="cancha" id="pal-fondo"></div>
-      <div class="banca-row" id="pal-banca"></div>
+      <div class="banca-linea">
+        <button class="sec mini" id="btn-banquillo" type="button">🪑 Ver banquillo</button>
+        <div class="banca-row" id="pal-banca"></div>
+      </div>
     </div>
 
-    <div class="panel">
+    <div class="panel lateral">
+      <div class="fase-banner">
+        <div>
+          <div class="fase-titulo" id="fase-titulo">FASE 0</div>
+          <div class="fase-desc" id="fase-desc">—</div>
+        </div>
+        <div class="salida">
+          <button class="sec mini" id="btn-reload" type="button">↺ Volver a Ligas</button>
+          <div id="confirmar-salida">
+            <span id="salida-aviso">¿Seguro?</span>
+            <button class="peligro mini" id="btn-salir-si" type="button">Sí, salir</button>
+            <button class="sec mini" id="btn-salir-no" type="button">Cancelar</button>
+          </div>
+        </div>
+      </div>
       <div class="accion-box">
         <button class="go" id="btn-fase" type="button">▶ Pasar al Saque</button>
         <div id="accion-hint">👈 Toca un jugador iluminado</div>
@@ -139,6 +139,6 @@
   </div>
 </div>
 
-<script type="module" src="./js/app.js?v=4"></script>
+<script type="module" src="./js/app.js?v=5"></script>
 </body>
 </html>

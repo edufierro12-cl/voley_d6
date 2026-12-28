@@ -1,5 +1,5 @@
 import { COSTOS, MAX_MANO, LIGAS, rolesR5, poolPalmaresBase, poolRivalBase, cartasBase } from './datos.js';
-import { mod, d6, azar, barajar, clamp, penRes, estadoRes, recuperarRes, zonaEspejo, calcularNum, colorNum, rotarEquipo, obtenerReceptores, calcularMalusArmadorEn1Recepcion, tienePasiva, resMax, costoReal, bonoPasiva } from './motor.js';
+import { mod, d6, azar, barajar, clamp, penRes, estadoRes, recuperarRes, zonaEspejo, calcularNum, colorNum, rotarEquipo, obtenerReceptores, calcularMalusArmadorEn1Recepcion, tienePasiva, resMax, costoReal, bonoPasiva, memoriaNueva, elegirBloqueo, recordarAtaque } from './motor.js';
 
 const STORAGE_KEY = 'voley_d6_palmares_progreso_v1';
 const poolPalmares = poolPalmaresBase.map(p => ({ ...p }));
@@ -14,7 +14,7 @@ const resGlobal = {};
 poolPalmares.forEach(p => { resGlobal[p.id] = resMax(p); });
 
 function cargarProgreso() {
-  const vacio = { rivalesGanados: [], ultimaMejora: null, mejoras: {}, amistososUsados: {}, sorteos: {} };
+  const vacio = { rivalesGanados: [], ultimaMejora: null, mejoras: {}, amistososUsados: {}, sorteos: {}, ia: {} };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return vacio;
@@ -24,7 +24,8 @@ function cargarProgreso() {
       ultimaMejora: parsed.ultimaMejora || null,
       mejoras: parsed.mejoras || {},
       amistososUsados: parsed.amistososUsados || {},
-      sorteos: parsed.sorteos || {}
+      sorteos: parsed.sorteos || {},
+      ia: parsed.ia || {}
     };
   } catch {
     return vacio;
@@ -196,6 +197,37 @@ function gastarRes(p, cant, eq, esDefSinBloqueo = false, descansarBanca = true, 
     eq.banca.forEach(b => recuperarRes(b, COSTOS.bancaDescanso));
     if (eq.libero && eq.libero !== p) recuperarRes(eq.libero, COSTOS.bancaDescanso);
   }
+}
+
+// ===== DADOS ANIMADOS =====
+const PUNTOS_DADO = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+const caraDado = n => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `<i class="${PUNTOS_DADO[n].includes(i) ? 'on' : ''}"></i>`).join('');
+let cerrarDados = null;
+
+function mostrarDados(dados) {
+  cerrarDados?.();
+  const capa = document.createElement('div');
+  capa.id = 'dados-capa';
+  capa.innerHTML = dados.map(x => `<div class="dado-box ${x.equipo}">
+    <div class="dado girando">${caraDado(1)}</div>
+    <div class="dado-num">…</div>
+    <div class="dado-texto">${x.texto}</div>
+  </div>`).join('');
+  document.body.appendChild(capa);
+  const cubos = [...capa.querySelectorAll('.dado')], numeros = [...capa.querySelectorAll('.dado-num')];
+  // las caras que se ven al girar son solo decorativas (no tocan el azar de la jugada)
+  let giro = 0, salida = null;
+  const rodar = setInterval(() => { giro++; cubos.forEach((d, i) => { d.innerHTML = caraDado((giro * 5 + i * 2) % 6 + 1); }); }, 90);
+  const frenar = () => {
+    clearInterval(rodar); clearTimeout(parar);
+    cubos.forEach((d, i) => { d.classList.remove('girando'); d.innerHTML = caraDado(dados[i].valor); d.dataset.valor = dados[i].valor; numeros[i].textContent = dados[i].valor; });
+    salida = setTimeout(cerrar, 1100);
+  };
+  const cerrar = () => { clearInterval(rodar); clearTimeout(parar); clearTimeout(salida); capa.remove(); cerrarDados = null; };
+  const parar = setTimeout(frenar, 850);
+  // un toque salta la animación
+  capa.addEventListener('click', () => { if (salida) cerrar(); else frenar(); });
+  cerrarDados = cerrar;
 }
 
 function log(msg) {
@@ -810,7 +842,12 @@ function jugadorEligeAtaque(i) {
   eleccionAtq = opsAtqActuales[i];
   // La IA elige a quién bloquear SIN mirar tu carta
   const sinCarta = obtenerOpcionesAtaque(eqData.palmares, null);
-  objetivoBlq = Math.random() < rivalActual.probBloqueoInteligente ? sinCarta.reduce((m, o) => mod(o.stat) > mod(m.stat) ? o : m) : azar(posiblesAtacantes('palmares'));
+  const memoria = progreso.ia[rivalActual.id] ??= memoriaNueva(); // cada equipo recuerda solo sus propios partidos
+  objetivoBlq = Math.random() < rivalActual.probBloqueoInteligente
+    ? elegirBloqueo(sinCarta.map(o => ({ ...o, rol: o.jugador.rol, amenaza: mod(o.stat) + penRes(o.jugador) })), memoria)
+    : azar(posiblesAtacantes('palmares'));
+  recordarAtaque(memoria, eleccionAtq.jugador.rol); // se anota DESPUÉS de decidir
+  guardarProgreso();
   eleccionBlq = zonaEspejo(objetivoBlq.zona);
   resolverDueloFase2();
 }
@@ -835,6 +872,7 @@ function avanzarFase() {
     const recs = obtenerReceptores(eqRec);
     const receptor = cartaSaq?.nombre === 'Saque Dirigido' ? recs.sort((a,b)=>a.recepcion-b.recepcion)[0] : azar(recs);
     const dadoSaq = d6(), dadoRec = d6();
+    const dadoSacador = { texto: `Saque · ${sacador.nombre}`, valor: dadoSaq, equipo: sacKey };
     const costoSaq = cartaSaq?.nombre === 'Saque con Salto' ? COSTOS.saqueSalto : COSTOS.accion;
     if (cartaSaq?.nombre === 'Saque con Salto' && dadoSaq === 1) {
       usar(sacador, 'saque');
@@ -842,6 +880,7 @@ function avanzarFase() {
       log(`1) Saca <b>${sacador.nombre}</b> (d6: ${dadoSaq})`);
       revelarCartas([eqSac, cartaSaq]);
       log('¡1 natural con Saque con Salto = falta!');
+      mostrarDados([dadoSacador]);
       cerrarPunto(recKey, 'Error de saque'); return;
     }
     const slotRec = obtenerCanchaVisual(eqRec, recKey).slots.findIndex(s => s.player === receptor);
@@ -849,6 +888,7 @@ function avanzarFase() {
     const pasRec = bonoPasiva(receptor, { accion: 'recepcion', eq: eqRec, rival: eqSac, dado: dadoRec, zona: 'Z' + (slotRec + 1) });
     const tSaq = dadoSaq + mod(sacador.saque) + penRes(sacador) + (cartaSaq ? cartaSaq.bono : 0) + pasSaq.total;
     const tRec = dadoRec + mod(receptor.recepcion) + penRes(receptor) + pasRec.total;
+    mostrarDados([dadoSacador, { texto: `Recepción · ${receptor.nombre}`, valor: dadoRec, equipo: recKey }]);
     usar(sacador, 'saque'); usar(receptor, 'recepcion');
     gastarRes(sacador, costoSaq, eqSac);
     gastarRes(receptor, COSTOS.accion, eqRec);
@@ -873,6 +913,7 @@ function avanzarFase() {
     const cartaDef = defKey === 'palmares' ? consumirCartaPalmares('Defensa') : iaIntentarCartaPorTipo('Defensa');
     const defInfo = azar(obtenerDefensoresPorRol(eqDef, defKey === sacKey));
     const dadoDef = d6();
+    mostrarDados([{ texto: `Defensa · ${defInfo.jugador.nombre}`, valor: dadoDef, equipo: defKey }]);
     const eqOtro = eqData[atqKey];
     const pasDef = bonoPasiva(defInfo.jugador, { accion: 'defensa', eq: eqDef, rival: eqOtro, dado: dadoDef, zona: defInfo.zona });
     const tDef = dadoDef + mod(defInfo.jugador.defensa) + penRes(defInfo.jugador) + (cartaDef ? cartaDef.bono : 0) + pasDef.total;
@@ -923,6 +964,10 @@ function resolverDueloFase2() {
   log((blqKey === 'palmares' ? '🎯 Tú elegiste' : '🎯 La IA eligió') + ' bloquear a <b>' + objetivoBlq.jugador.nombre + '</b><br>⚔️ Ataca: <b>' + eleccionAtq.jugador.nombre + '</b> (' + eleccionAtq.zona + ', ' + eqAtq.nombre + ')<br>🧱 Bloquea: <b>' + bloqDel.nombre + '</b> (' + bloqInfo.zona + ', ' + eqBlq.nombre + ')<br>' + (adivino ? '✅ <b>Acierto</b>: atacó el elegido (+1 al bloqueo)' : '❌ <b>Fallo</b>: atacó otro, bloquea quien está al frente (-1)'));
   ctxPunto.ataqueHecho = true; // ya pasó el ataque: cada uno va a su posición
   const dadoAtq = d6(), dadoBlq = d6();
+  mostrarDados([
+    { texto: `Ataque · ${eleccionAtq.jugador.nombre}`, valor: dadoAtq, equipo: atqKey },
+    { texto: `Bloqueo · ${bloqDel.nombre}`, valor: dadoBlq, equipo: blqKey }
+  ]);
 
   gastarRes(eleccionAtq.jugador, COSTOS.accion, eqAtq, false, true);
   const costoBlq = cartaBlq?.nombre === 'Bloqueo con la Cara' ? 15 : COSTOS.accion;
@@ -1058,21 +1103,22 @@ function renderSlot(slotObj, zonaNum, esRed, activo, esSacador, eqKey, malus) {
   const acc = accionesActuales.get(p);
   const stats = [['saque', 'SAQ'], ['recepcion', 'REC'], ['armado', 'ARM'], ['ataque', 'ATQ'], ['bloqueo', 'BLQ'], ['defensa', 'DEF']].map(([k, nombre]) => {
     const v = p[k];
-    if (acc?.stat !== k || v == null) return `<span>${nombre} ${v ?? '—'}</span>`;
+    if (acc?.stat !== k || v == null) return `<span>${nombre}<b>${v ?? '—'}</b></span>`;
     return `<span class="stat-on">${nombre} ${v} (${mod(v) > 0 ? '+' : ''}${mod(v)})</span>`;
   }).join('');
   return `<div ${acc?.click ? 'role="button" tabindex="0"' : ''} class="slot ${acc ? (acc.click ? 'elegible' : 'apoyo') : ''} ${esRed ? 'red' : ''} ${slotObj.esLibero ? 'libero-slot' : ''} ${activo ? 'activo' : ''} ${esSacador ? 'sacador-slot' : ''} ${enCambio ? 'intercambio' : ''}" data-eq="${eqKey}" data-idx="${slotObj.realIdx}" data-zona="${zonaNum}">
-    <div class="zona"><span>Z${zonaNum} ${esRed ? '(Red)' : '(Fondo)'}</span><span>${esSacador ? '🟡 SACA' : (slotObj.esLibero ? '🟢 LÍBERO' : p.rol)}</span></div>
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <div class="nombre">${p.nombre} ${malus ? '<span style="color:#fb923c;">(-1)</span>' : ''}</div>
-      <span style="font-weight:900; font-size:13px; color:${colorNum(n)};">${n}</span>
+    <div class="zona"><span>Z${zonaNum} ${esRed ? 'Red' : 'Fondo'}</span><span>${esSacador ? '🟡 SACA' : ''}</span></div>
+    <div class="cj-head">
+      <div><div class="nombre">${p.nombre} ${malus ? '<span style="color:#fb923c;">(-1)</span>' : ''}</div><div class="cj-rol">${slotObj.esLibero ? '🟢 Líbero' : p.rol}</div></div>
+      <div class="cj-media" style="color:${colorNum(n)};">${n}</div>
     </div>
+    <div class="cj-foto" aria-hidden="true">👤</div>
     <div class="slot-stats">${stats}</div>
     <div class="res-wrap">
       <div class="res-bar"><div class="res-fill" style="width:${Math.min(100, p.res)}%; background:${est.col};"></div></div>
       <div class="res-txt"><span>${est.txt}${est.pen}</span><span>${p.res}%</span></div>
     </div>
-    <div class="pasiva-tag">★ ${p.pasiva}</div>
+    <div class="pasiva-tag" title="${p.pasiva}">★ ${p.pasiva}</div>
     ${acc ? `<div class="accion-tag ${acc.click ? '' : 'info'}">${acc.texto}${acc.nota ? `<br><small>${acc.nota}</small>` : ''}</div>` : ''}
   </div>`;
 }
@@ -1104,13 +1150,14 @@ function renderBanquillo() {
     <div style="color:var(--muted);">SAQ ${p.saque ?? '—'} · ARM ${p.armado} · DEF ${p.defensa}</div>
     <div class="pasiva-tag">★ ${p.pasiva}</div>
   </div>`;
-  panel.innerHTML = `<div style="font-size:12px; line-height:1.6;">${renderReglasPartido()}</div>` + ['palmares', 'rival'].map(k => {
+  panel.innerHTML = `<button type="button" class="sec mini" id="btn-cerrar-banquillo">✖ Cerrar</button><div style="font-size:12px; line-height:1.6;">${renderReglasPartido()}</div>` + ['palmares', 'rival'].map(k => {
     const eq = eqData[k], fuera = centralFuera(k);
     const lista = eq.banca.map(p => tarjeta(p, 'Suplente'));
     if (fuera) lista.push(tarjeta(fuera, 'Sale por el líbero'));
     else lista.push(tarjeta(eq.libero, 'Líbero'));
     return `<strong style="display:block; margin-top:8px; color:${eq.color};">Banquillo de ${eq.nombre}</strong><div class="draft-grid">${lista.join('')}</div>`;
   }).join('');
+  document.getElementById('btn-cerrar-banquillo').addEventListener('click', () => document.getElementById('btn-banquillo').click());
 }
 
 function renderPartido() {
@@ -1163,7 +1210,8 @@ function renderPartido() {
     const tagNueva = !c.descartable ? `<span class="badge-nueva">NUEVA</span>` : '';
     return `<div class="carta ${pal.cartaIdx === i ? 'activa' : (usable ? 'usable' : 'no-usable')}" data-cidx="${i}">
       ${btnDesc}<div class="ctipo">${c.tipo}${tagNueva}</div><strong>${c.nombre}</strong>
-      <div style="color:#dbeafe; margin-top:3px;">${c.desc}</div>
+      <div class="c-art" aria-hidden="true">${{ Saque: '🏐', Ataque: '💥', Bloqueo: '🧱', Defensa: '🛡️', Prep: '⏱️' }[c.tipo]}</div>
+      <div class="c-desc">${c.desc}</div>
     </div>`;
   }).join('');
   manoEl.querySelectorAll('.carta').forEach(el => {
@@ -1204,6 +1252,7 @@ function htmlTutorial() {
   sec('5. Ataque, bloqueo y defensa', lista([
     'El ataque suma dado, ataque, bono del armado del armador, calidad de la recepción, carta y pasiva.',
     'Bloquea el jugador que está frente a la zona atacada: Z2 con Z4, Z3 con Z3.',
+    'Cada equipo rival <b>aprende tus costumbres</b> en los partidos que juega contra ti (a quién atacas y en qué orden) y elige su bloqueo con eso. No ve tus cartas ni lo que aprendieron otros equipos.',
     'Si adivinaste quién atacaba: <b>+1</b> al bloqueo (y sirve la carta de bloqueo). Si no: <b>-1</b>.']) +
     tabla(['Resultado (ataque menos bloqueo)', 'Qué pasa'], [['4 o más', 'Punto del atacante'], ['2 o 3', 'Defensa debe sacar 6 o más'], ['-1, 0 o 1', 'Defensa debe sacar 5 o más'], ['-2 o menos', 'Punto del bloqueo']]) +
     lista(['Defiende al azar uno de tres jugadores del fondo.',
@@ -1303,7 +1352,16 @@ document.getElementById('btn-banquillo').addEventListener('click', e => {
   e.currentTarget.innerText = abrir ? '🙈 Ocultar banquillo' : '🪑 Ver banquillo';
   renderBanquillo();
 });
-document.getElementById('btn-reload').addEventListener('click', () => location.reload());
+const confirmarSalida = abrir => {
+  document.getElementById('confirmar-salida').style.display = abrir ? 'flex' : 'none';
+  document.getElementById('btn-reload').style.display = abrir ? 'none' : '';
+  document.getElementById('salida-aviso').innerText = modoAmistoso && progreso.amistososUsados[rivalActual?.id]
+    ? '¿Seguro? Se pierde el partido y este amistoso ya cuenta como jugado.'
+    : '¿Seguro? Se pierde el avance de este partido.';
+};
+document.getElementById('btn-reload').addEventListener('click', () => confirmarSalida(true));
+document.getElementById('btn-salir-no').addEventListener('click', () => confirmarSalida(false));
+document.getElementById('btn-salir-si').addEventListener('click', () => location.reload());
 
 document.getElementById('btn-amistosos')?.addEventListener('click', () => {
   const panel = document.getElementById('amistosos-panel');

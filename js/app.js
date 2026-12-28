@@ -1,5 +1,9 @@
 import { COSTOS, MAX_MANO, LIGAS, rolesR5, poolPalmaresBase, poolRivalBase, cartasBase } from './datos.js';
 import { mod, d6, azar, barajar, clamp, penRes, estadoRes, recuperarRes, zonaEspejo, calcularNum, colorNum, rotarEquipo, obtenerReceptores, calcularMalusArmadorEn1Recepcion, tienePasiva, resMax, costoReal, bonoPasiva, memoriaNueva, elegirBloqueo, recordarAtaque } from './motor.js';
+import { EQUIPO_TUTORIAL, portada, historia, fichaje, guia, cerrarGuia, reiniciarGuia } from './historia.js';
+
+let tutorial = false;
+const miPool = () => tutorial ? poolPalmares.filter(p => EQUIPO_TUTORIAL.includes(p.id)) : poolPalmares;
 
 const STORAGE_KEY = 'voley_d6_palmares_progreso_v1';
 const poolPalmares = poolPalmaresBase.map(p => ({ ...p }));
@@ -14,12 +18,13 @@ const resGlobal = {};
 poolPalmares.forEach(p => { resGlobal[p.id] = resMax(p); });
 
 function cargarProgreso() {
-  const vacio = { rivalesGanados: [], ultimaMejora: null, mejoras: {}, amistososUsados: {}, sorteos: {}, ia: {} };
+  const vacio = { historiaLista: false, rivalesGanados: [], ultimaMejora: null, mejoras: {}, amistososUsados: {}, sorteos: {}, ia: {} };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return vacio;
     const parsed = JSON.parse(raw);
     return {
+      historiaLista: !!parsed.historiaLista,
       rivalesGanados: Array.isArray(parsed.rivalesGanados) ? parsed.rivalesGanados : [],
       ultimaMejora: parsed.ultimaMejora || null,
       mejoras: parsed.mejoras || {},
@@ -393,7 +398,7 @@ function mostrarSorteo() {
   boton.style.display = numSet === 1 ? '' : 'none';
   boton.disabled = sorteoHecho && !modoEditor;
   if (!sorteoHecho) { res.innerHTML = '🔒 Sortea el saque para elegir tu alineación'; return; }
-  const g = sacaPalmares ? 'Palmares' : rivalActual.nombre;
+  const g = sacaPalmares ? eqData.palmares.nombre : rivalActual.nombre;
   res.innerHTML = `🪙 ¡Saca primero en el Set ${numSet}: <span style="color:${sacaPalmares?'#60a5fa':'#f87171'}">${g}</span>!`;
 }
 
@@ -425,10 +430,11 @@ function irADraftPalmares() {
   document.getElementById('sorteo-screen').style.display = 'none';
   document.getElementById('set-screen').style.display = 'none';
   document.getElementById('draft-screen').style.display = 'block';
-  document.getElementById('draft-titulo').innerText = `Set ${numSet}: Elige los 6 titulares de Palmares vs ${rivalActual.nombre}`;
+  document.getElementById('draft-titulo').innerText = `Set ${numSet}: Elige los 6 titulares de ${eqData.palmares.nombre} vs ${rivalActual.nombre}`;
   document.getElementById('btn-volver-ligas').style.display = numSet === 1 ? '' : 'none';
   mostrarSorteo();
   renderDraft();
+  if (tutorial) { document.getElementById('btn-volver-ligas').style.display = 'none'; guia('draft'); }
 }
 
 function volverALigas() {
@@ -446,7 +452,7 @@ function renderDraft() {
     </div>`;
   }).join('');
   const grid = document.getElementById('draft-grid');
-  grid.innerHTML = poolPalmares.filter(p => p.rol !== 'Libero').map(p => {
+  grid.innerHTML = miPool().filter(p => p.rol !== 'Libero').map(p => {
     const selIdx = seleccionados.findIndex(x => x && x.id === p.id);
     return cartaJugador(p, { res: resGlobal[p.id], arriba: selIdx >= 0 ? `✅ Titular Z${selIdx+1}` : 'Disponible', clases: `p-card ${selIdx >= 0 ? 'selected' : ''}`, attrs: `data-id="${p.id}"` });
   }).join('');
@@ -475,7 +481,7 @@ function autoDraft() {
   if (!sorteoHecho) return;
   seleccionados = [];
   rolesR5.forEach(rol => {
-    const c = poolPalmares.find(p => p.rol === rol && !seleccionados.includes(p));
+    const c = miPool().find(p => p.rol === rol && !seleccionados.includes(p));
     if (c) seleccionados.push(c);
   });
   renderDraft();
@@ -495,16 +501,16 @@ function confirmarDraft() {
   const pal = eqData.palmares, riv = eqData.rival;
   const rivSel = titularesRival(poolRivalActual);
   // en una liga completada, el amistoso se gasta al empezar el partido
-  if (numSet === 1 && modoAmistoso && !modoEditor && ligaCompletada(ligaActual)) {
+  if (numSet === 1 && modoAmistoso && !tutorial && !modoEditor && ligaCompletada(ligaActual)) {
     progreso.amistososUsados[rivalActual.id] = true;
     guardarProgreso();
   }
-  prepararEquipo(pal, seleccionados, poolPalmares);
+  prepararEquipo(pal, seleccionados, miPool());
   prepararEquipo(riv, rivSel, poolRivalActual);
 
   document.getElementById('draft-screen').style.display = 'none';
   document.getElementById('match-screen').style.display = 'block';
-  log(`<hr style="border-color:#f59e0b"><b>=== SET ${numSet}: Palmares vs ${riv.nombre} (Saca: ${sacaPalmares?pal.cancha[0].nombre:riv.cancha[0].nombre}) ===</b>`);
+  log(`<hr style="border-color:#f59e0b"><b>=== SET ${numSet}: ${pal.nombre} vs ${riv.nombre} (Saca: ${sacaPalmares?pal.cancha[0].nombre:riv.cancha[0].nombre}) ===</b>`);
   prepararNuevoPunto();
 }
 
@@ -635,7 +641,7 @@ function completarCambio(eqKey, canchaIdx) {
     eq.paresFIVB[sale.id].regresos++; eq.paresFIVB[entra.id].regresos++;
   }
   cambioPendiente = null;
-  log(`⇄ Cambio FIVB (${eq.cambiosSet}/6) en <b>Palmares</b>: entra <b>${entra.nombre}</b> por <b>${sale.nombre}</b>.`);
+  log(`⇄ Cambio FIVB (${eq.cambiosSet}/6) en <b>${eq.nombre}</b>: entra <b>${entra.nombre}</b> por <b>${sale.nombre}</b>.`);
   renderPartido();
 }
 
@@ -1025,7 +1031,16 @@ function cerrarPunto(ganoKey, motivo) {
     const btn = document.getElementById('btn-set-accion');
     const mejEl = document.getElementById('set-mejoras');
 
-    if (gano.sets >= ligaActual.setsParaGanar) {
+    if (tutorial) {
+      cerrarGuia();
+      delete progreso.sorteos[claveSorteo()];
+      document.getElementById('set-titulo').innerText = ganoKey === 'palmares' ? '🏆 ¡Tu equipo ganó el amistoso!' : 'Palmares ganó el amistoso';
+      document.getElementById('set-desc').innerText = 'Tutorial completado: ya sabes dirigir un partido.';
+      document.getElementById('set-res').innerText = `${eqData.palmares.nombre} ${palPts} — ${rivPts} Palmares`;
+      mejEl.innerText = '';
+      btn.innerText = 'Continuar';
+      btn.onclick = () => fichaje(terminarHistoria);
+    } else if (gano.sets >= ligaActual.setsParaGanar) {
       let descFinal = `${ligaActual.nombre} — ${rivalActual.ronda}`;
       let mejorasTexto = '';
       delete progreso.sorteos[claveSorteo()];
@@ -1054,7 +1069,7 @@ function cerrarPunto(ganoKey, motivo) {
       document.getElementById('set-res').innerText = `Palmares ${eqData.palmares.sets} — ${eqData.rival.sets} ${rivalActual.nombre}`;
       if (mejEl) mejEl.innerText = mejorasTexto;
       btn.innerText = '↺ Volver a las Ligas';
-      btn.onclick = () => location.reload();
+      btn.onclick = () => recargar();
     } else {
       document.getElementById('set-titulo').innerText = `✅ SET ${numSet} PARA ${gano.nombre.toUpperCase()} (${palPts}-${rivPts})`;
       document.getElementById('set-desc').innerText = 'Descanso: +25 Res a todo el plantel.';
@@ -1069,6 +1084,7 @@ function cerrarPunto(ganoKey, motivo) {
   if (ganoKey !== sacabaKey) {
     gano.cancha = rotarEquipo(gano.cancha);
     sacaPalmares = ganoKey === 'palmares';
+    if (tutorial) guia('rotacion');
     log(`↻ Rotación inmediata: <b>${gano.nombre}</b> rota R5 y queda con marca de saque (Z1) <b>${gano.cancha[0].nombre}</b>.`);
   }
   marcaSaquePendiente = true;
@@ -1158,7 +1174,7 @@ function renderPartido() {
   document.getElementById('sacador-top').innerText = `Saca: ${sacEq.cancha[0].nombre} (${sacEq.nombre})`;
   document.getElementById('score-top').innerHTML =
     `<span style="font-size:13px; color:var(--muted);">SET ${numSet} | Sets: ${pal.sets}-${riv.sets}</span><br>` +
-    `<span style="color:#60a5fa">Palmares ${pal.pts}</span> — <span style="color:#f87171">${riv.pts} ${riv.nombre}</span>`;
+    `<span style="color:#60a5fa">${pal.nombre} ${pal.pts}</span> — <span style="color:#f87171">${riv.pts} ${riv.nombre}</span>`;
   document.getElementById('pal-info').innerText = `Quím: ${pal.quimica} | Cambios: ${pal.cambiosSet}/6 | Sacando: ${sacaPalmares?'Sí':'No'}`;
   document.getElementById('nv-info').innerText = `Quím: ${riv.quimica} | Cambios: ${riv.cambiosSet}/6 | Sacando: ${!sacaPalmares?'Sí':'No'}`;
   document.getElementById('pal-modo').innerText = marcaSaquePendiente ? '(Marca Saque)' : (pal.modoNatural ? '(Natural)' : '(Rotación)');
@@ -1194,7 +1210,8 @@ function renderPartido() {
   });
 
   renderBanquillo();
-  document.getElementById('mano-titulo').innerHTML = `Mano de <span style="color:#60a5fa">Palmares</span> (${pal.mano.length}/${MAX_MANO})${pal.prepUsado?' · Prep usada ✔':''}`;
+  if (tutorial) queueMicrotask(() => guia(fase === 0 ? 'fase0' : fase === 1 ? 'saque' : fase === 2 ? dueloPaso || 'atq' : fase === 3 ? (ctxPunto.blqKey === 'palmares' ? 'def' : 'defRival') : 'finPunto'));
+  document.getElementById('mano-titulo').innerHTML = `Mano de <span style="color:#60a5fa">${pal.nombre}</span> (${pal.mano.length}/${MAX_MANO})${pal.prepUsado?' · Prep usada ✔':''}`;
   document.getElementById('mazo-stats').innerHTML = `<span class="mazo-pill">🃏 Mazo: <b>${pal.mazo.length}</b></span><span class="mazo-pill">✔ Usadas: <b>${pal.usadas.length}</b></span>`;
   const puedeDesc = esPrimerTurnoDelPunto();
   const manoEl = document.getElementById('mano');
@@ -1336,7 +1353,7 @@ const confirmarSalida = abrir => {
 };
 document.getElementById('btn-reload').addEventListener('click', () => confirmarSalida(true));
 document.getElementById('btn-salir-no').addEventListener('click', () => confirmarSalida(false));
-document.getElementById('btn-salir-si').addEventListener('click', () => location.reload());
+document.getElementById('btn-salir-si').addEventListener('click', () => recargar());
 
 document.getElementById('btn-amistosos')?.addEventListener('click', () => {
   const panel = document.getElementById('amistosos-panel');
@@ -1369,3 +1386,37 @@ document.getElementById('btn-reset-progreso')?.addEventListener('click', () => {
 
 renderRivales();
 renderUltimasMejoras();
+
+// ===== HISTORIA Y TUTORIAL =====
+// al volver a las ligas dentro de la misma sesión no se repite la portada
+function recargar() {
+  if (!tutorial) try { sessionStorage.setItem('voley_sin_portada', '1'); } catch {}
+  location.reload();
+}
+
+function terminarHistoria() {
+  progreso.historiaLista = true;
+  guardarProgreso();
+  tutorial = false;
+  recargar();
+}
+
+function iniciarTutorial() {
+  tutorial = true; modoAmistoso = true; reiniciarGuia();
+  ligaActual = { ...LIGAS[0], puntosSet: 5 };
+  rivalActual = { id: 'tutorial', ronda: 'Amistoso', nombre: 'Palmares', quimica: 78, probBloqueoInteligente: 0.3, umbralCambioRes: 30, probUsarCarta: 0.35 };
+  // el resto del club; Vicho hace de líbero porque Diego juega contigo
+  poolRivalActual = poolPalmaresBase.filter(p => !EQUIPO_TUTORIAL.includes(p.id)).map(p => ({ ...p, id: 't' + p.id, res: 100,
+    ...(p.nombre === 'Vicho' ? { rol: 'Libero', saque: null, ataque: null, bloqueo: null, pasiva: 'Líbero del club' } : {}) }));
+  poolRivalActual.forEach(p => { resGlobal[p.id] = resMax(p); });
+  Object.assign(eqData.palmares, { nombre: 'Tu equipo' });
+  Object.assign(eqData.rival, { nombre: 'Palmares', quimica: 78, libero: { ...poolRivalActual.find(p => p.rol === 'Libero') } });
+  document.getElementById('nv-badge').innerText = 'PALMARES';
+  document.querySelector('.badge-blue').innerText = 'TU EQUIPO';
+  document.getElementById('score-top').innerText = 'Tu equipo vs Palmares';
+  irADraftPalmares();
+}
+
+let sinPortada = false;
+try { sinPortada = !!sessionStorage.getItem('voley_sin_portada'); sessionStorage.removeItem('voley_sin_portada'); } catch {}
+if (!sinPortada) portada(() => { if (!progreso.historiaLista) historia(iniciarTutorial, terminarHistoria); });

@@ -1403,6 +1403,7 @@ function terminarHistoria() {
 
 function iniciarTutorial() {
   tutorial = true; modoAmistoso = true; reiniciarGuia();
+  delete progreso.sorteos['amistoso:tutorial']; // el tutorial siempre parte de cero
   ligaActual = { ...LIGAS[0], puntosSet: 5 };
   rivalActual = { id: 'tutorial', ronda: 'Amistoso', nombre: 'Palmares', quimica: 78, probBloqueoInteligente: 0.3, umbralCambioRes: 30, probUsarCarta: 0.35 };
   // el resto del club; Vicho hace de líbero porque Diego juega contigo

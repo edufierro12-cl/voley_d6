@@ -22,8 +22,7 @@ export function portada(comenzar) {
 export function historia(jugar, saltar) {
   escena(`<h2>Tu pequeño equipo</h2>
     <p>Eres el entrenador de un equipo chico: seis jugadores y un líbero.</p>
-    <ul><li><b>Seba</b>, armador</li><li><b>Gio</b> y <b>Pancho</b>, puntas</li><li><b>Ema</b> y <b>Leandro</b>, centrales</li><li><b>Héctor</b>, opuesto</li><li><b>Diego</b>, líbero</li></ul>
-    <p>Hoy toca un amistoso contra el <b>club Palmares</b>. Es tu oportunidad para aprender a dirigir. El partido es a 5 puntos, con 2 de diferencia.</p>`,
+    <p>Hoy toca un amistoso contra el club <b>Palmares</b>. Es tu oportunidad para aprender a dirigir. El partido es a 5 puntos, con 2 de diferencia.</p>`,
     [['Jugar el amistoso', jugar], ['Saltar tutorial', saltar, 'sec']]);
 }
 
@@ -31,9 +30,9 @@ export function fichaje(terminar) {
   const unido = () => escena(`<h2>¡Bienvenido a Palmares!</h2>
     <p><b>Seba, Gio, Ema, Héctor, Pancho, Leandro y Diego</b> se unieron al club contigo como entrenador.</p>
     <p>Ahora tienes la plantilla completa de Palmares para comenzar el Modo Historia.</p>`, [['Comenzar el Modo Historia', terminar]]);
-  escena(`<h2>Una propuesta</h2>
-    <p>Los jugadores de Palmares se acercan después del partido:</p>
-    <p>«Nuestro entrenador se fue del país y necesitamos uno nuevo. ¿Quieres entrenarnos?»</p>`, [['SI', unido], ['ACEPTO', unido]]);
+  escena(`<h2>¡Nadie lo puede creer!</h2>
+    <p>Los jugadores de Palmares se acercan sorprendidos:</p>
+    <p>«¿Cómo dirigiste ese punto? ¡Nunca habíamos visto algo así! Nuestro entrenador se fue del país... ¿Quieres unirte a Palmares, junto con tus jugadores?»</p>`, [['SI', unido], ['ACEPTO', unido]]);
 }
 
 // ===== GLOBOS DEL TUTORIAL =====
@@ -42,49 +41,51 @@ export function fichaje(terminar) {
 //   sel   = lo que se destaca y hay que tocar (el globo sale a su lado)
 //   libre = otras cosas que también se pueden tocar mientras tanto
 //   listo = condición extra para dar la acción por hecha
+const carta = nombre => `.carta[data-nombre="${nombre}"]`;
+const tablaBonos = () => {
+  const fila = (t, v) => `<tr><th>${t}</th>${v.map(x => `<td>${x}</td>`).join('')}</tr>`;
+  return `<b>¿Cómo se calcula una jugada?</b>
+    <div class="globo-formula">🎲 Dado + ⭐ Bono + 🃏 Carta = <b>tu número</b></div>
+    El rival hace lo mismo y se comparan los dos números.<br>El <b>bono</b> depende de tu estadística:
+    <table class="globo-tabla">${fila('Stat', ['0-59', '60-69', '70-79', '80-89', '90-98', '99'])}${fila('Bono', ['-1', '0', '+1', '+2', '+3', '+4'])}</table>`;
+};
+
 const GUIA = {
   draft: [
     { sel: '#btn-sortear', hacer: true, txt: 'Primero sortea quién saca: <b>pulsa este botón</b>. Hasta entonces no puedes armar el equipo.' },
-    { sel: '#draft-grid', txt: 'Estas son las cartas de tus jugadores. Cada una muestra 6 estadísticas (saque, recepción, armado, ataque, bloqueo y defensa), la resistencia y la pasiva (★), su habilidad propia.' },
     { sel: '#draft-grid', hacer: true, libre: '#btn-auto-draft, #btn-reset-draft', listo: () => !document.getElementById('btn-confirmar-draft').disabled,
-      txt: '<b>Toca a tus 6 titulares</b> para ocupar las zonas Z1 a Z6 (o usa «Llenar R5 Automático»). Z1 saca, Z2 a Z4 juegan en la red y Diego, el líbero, entra solo.' },
+      txt: 'Selecciona a tus jugadores en orden, <b>«ATENTO QUE TIENEN ESTADÍSTICAS Y PASIVAS DIFERENTES»</b>.' },
     { sel: '#btn-confirmar-draft', hacer: true, txt: 'Equipo listo. <b>Confirma</b> para empezar el partido.' }
   ],
   fase0: [
     { sel: '.court-wrap', txt: 'Esta es la cancha. El rival está arriba de la red y tu equipo abajo. El marcador y quién saca aparecen en la barra superior.' },
-    { sel: '#fase-titulo', txt: 'Aquí ves la fase del punto y qué hacer. Cuando un jugador brille, tócalo para actuar.' },
-    { sel: '#mano', txt: 'Esta es tu mano. Ahora (Fase 0) puedes usar 1 carta de Prep, que recupera energía o sube la química, o cambiar una carta con la ×.' },
-    { sel: '#log', txt: 'El registro de jugadas anota cada dado, bono, carta y punto. Si no entiendes un resultado, míralo aquí.' },
-    { sel: '#btn-banquillo', hacer: true, txt: 'Este es tu banquillo. <b>Pulsa «Ver»</b> para abrirlo.' },
-    { sel: '#btn-cerrar-banquillo', hacer: true, txt: 'Aquí revisas suplentes, líbero, estadísticas y energía. Hoy no tienes suplentes: solo está Diego, que reemplaza a tu central del fondo. <b>Ciérralo</b> para seguir.' },
-    { sel: '#btn-fase', hacer: true, libre: '#mano', txt: 'Si quieres, usa una carta de Prep. Luego <b>pulsa el botón verde</b> para seguir.' }
+    { sel: '#fase-titulo', txt: 'Aquí ves la fase del punto. Primero viene la <b>preparación</b>, antes del saque.' },
+    { sel: carta('Calambrón'), hacer: true, txt: 'Las cartas de Prep se usan ahora. <b>Toca «Calambrón»</b> para cansar a un rival.' },
+    { sel: '#log', txt: 'El registro anota todo: un rival perdió 20 de <b>resistencia</b>. Bajo 60% un jugador rinde -1 y bajo 30%, -2.' },
+    { sel: '#btn-fase', hacer: true, txt: '<b>Pulsa el botón</b> para ir a tu saque.' }
   ],
   saque: [
-    { sel: '.sacador-slot', txt: 'Este es tu sacador. Cada acción es 1 dado (1 a 6) + bono de estadística: 59 o menos da -1, 60-69 da 0, 70-79 da +1, 80-89 da +2, 90 a 98 da +3 y 99 da +4.' },
-    { sel: '#mano', txt: 'Antes de sacar puedes activar una carta de Saque: su bono se suma a tu tirada. Si tu saque supera a la recepción por 4 o más, es punto directo (ACE).' },
-    { sel: '.sacador-slot', hacer: true, libre: '#mano', txt: '<b>Toca a tu sacador</b> para sacar.' }
-  ],
-  atq: [
-    { sel: '#log', txt: '¡Atacas! El resultado es ataque menos bloqueo: 4 o más es punto tuyo; 2 o 3, el rival debe defender con 6; de -1 a 1, con 5; -2 o menos, te bloquean y es punto rival.' },
-    { sel: '#mano', txt: 'Una carta de Ataque suma bono o cambia la jugada (quién ataca o cómo). Actívala antes de tocar al atacante.' },
-    { sel: '.slot.elegible', hacer: true, libre: '#mano', txt: '<b>Toca a un jugador iluminado</b> para atacar. Sumas dado + ataque + armado + calidad de la recepción + carta + pasiva.' }
+    { sel: '.sacador-slot', txt: tablaBonos },
+    { sel: carta('Saque Dirigido'), hacer: true, txt: '<b>Toca «Saque Dirigido»</b>: suma +1 y obliga a recibir al peor receptor rival.' },
+    { sel: '.sacador-slot', hacer: true, txt: '<b>Toca a tu sacador</b> para sacar.' }
   ],
   blq: [
-    { sel: '.slot.elegible', hacer: true, libre: '#mano', txt: 'Te atacan. <b>Toca al rival</b> que crees que va a atacar. Si aciertas tienes +1 y sirve tu carta de Bloqueo; si fallas, -1.' }
+    { sel: '#log', txt: '¡Recepción perfecta del rival! Su ataque sale con <b>+2</b>. Ahora te toca bloquear.' },
+    { sel: carta('Bloqueo con la Cara'), hacer: true, txt: '<b>Toca «Bloqueo con la Cara»</b>: +2 al bloqueo si adivinas quién ataca (gasta más resistencia).' },
+    { sel: '.slot.elegible', hacer: true, txt: 'Su armador está en la red y puede pasar de segunda. <b>Tócalo para bloquearlo</b>: si aciertas, sumas +1.' }
   ],
   def: [
-    { sel: '#btn-fase', hacer: true, libre: '#mano', txt: 'El balón pasó tu bloqueo. Puedes activar una carta de Defensa. Tu dado + defensa + bonos debe llegar al umbral: si llega, contraatacas; si no, punto rival. <b>Pulsa el botón</b> para tirar.' }
+    { sel: carta('Defensa en Plancha'), hacer: true, txt: 'El balón pasó tu bloqueo. <b>Toca «Defensa en Plancha»</b>: +2 a la defensa.' },
+    { sel: '#btn-fase', hacer: true, txt: '<b>Tira la defensa</b>. Quién defiende sale al azar y debe llegar al número que pide la jugada.' }
   ],
-  defRival: [
-    { sel: '#btn-fase', hacer: true, txt: 'Tu ataque pasó el bloqueo. Si el rival no defiende, ganas el punto; si lo logra, contraataca. <b>Pulsa el botón</b>.' }
+  atq: [
+    { sel: '#log', txt: '¡Defendiste! Ahora <b>contraatacas</b>. Si tu ataque supera al bloqueo por 4 o más, es punto directo.' },
+    { sel: '.carta.usable[data-tipo="Ataque"]', hacer: true, txt: '<b>Elige una carta de Ataque</b>, la que quieras.' },
+    { sel: '.slot.elegible', hacer: true, txt: '<b>Toca a un jugador iluminado</b> para rematar.' }
   ],
-  finPunto: [
-    { sel: '#score-top', txt: 'Punto terminado. Ganas puntos con un ACE, un remate o bloqueo directo, o si el rival no defiende o falla el saque. Los pierdes cuando le pasa a tu equipo.' },
-    { sel: '.court-wrap', txt: 'Cada acción gasta resistencia: bajo 60% el jugador rinde -1 y bajo 30%, -2. Entre puntos puedes hacer cambios desde el banquillo.' },
-    { sel: '#btn-fase', hacer: true, libre: '#pal-banca, #banquillo-panel, .slot, #mano', txt: '<b>Pulsa «Siguiente Punto»</b> para seguir jugando.' }
-  ],
-  rotacion: [
-    { sel: '.court-wrap', txt: '¡Rotación! Si el equipo que recibía gana el punto, recupera el saque y todos avanzan una zona. El que llega a Z1 saca.' }
+  banca: [
+    { sel: '#btn-banquillo', hacer: true, txt: 'Ya tienes suplentes. <b>Pulsa «Ver»</b> para abrir tu banquillo.' },
+    { sel: '#btn-cerrar-banquillo', hacer: true, txt: 'Aquí revisas suplentes, líbero, estadísticas y energía. Los cambios se hacen al terminar un punto. <b>Ciérralo</b> para seguir.' }
   ]
 };
 
@@ -114,7 +115,7 @@ function siguiente() {
   paso = p;
   abierto = document.createElement('div');
   abierto.id = 'globo';
-  abierto.innerHTML = `<p>${p.txt}</p>` + (p.hacer ? '<div class="globo-pista">👆 Hazlo para continuar</div>' : '<button type="button" class="go mini">Entendido</button>');
+  abierto.innerHTML = `<div class="globo-texto">${typeof p.txt === 'function' ? p.txt() : p.txt}</div>` + (p.hacer ? '<div class="globo-pista">👆 Hazlo para continuar</div>' : '<button type="button" class="go mini">Entendido</button>');
   abierto.querySelector('button')?.addEventListener('click', siguiente);
   document.body.appendChild(abierto);
   el.scrollIntoView({ block: 'nearest' });

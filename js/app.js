@@ -480,7 +480,7 @@ function renderDraft() {
   const grid = document.getElementById('draft-grid');
   grid.innerHTML = miPool().filter(p => p.rol !== 'Libero').map(p => {
     const selIdx = seleccionados.findIndex(x => x && x.id === p.id);
-    return cartaJugador(p, { res: resGlobal[p.id], arriba: selIdx >= 0 ? `✅ Titular Z${selIdx+1}` : 'Disponible', clases: `p-card ${selIdx >= 0 ? 'selected' : ''}`, attrs: `data-id="${p.id}"` });
+    return cartaJugador(p, { completa: true, res: resGlobal[p.id], arriba: selIdx >= 0 ? `✅ Titular Z${selIdx+1}` : 'Disponible', clases: `p-card ${selIdx >= 0 ? 'selected' : ''}`, attrs: `data-id="${p.id}"` });
   }).join('');
   grid.querySelectorAll('.p-card').forEach(el => {
     el.addEventListener('click', () => toggleJugador(el.dataset.id));
@@ -1162,25 +1162,53 @@ const SILUETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy=
 // si el jugador tiene "foto" en datos.js se muestra; si no, una silueta
 const retrato = p => p.foto ? `<img src="${p.foto}" alt="">` : SILUETA;
 
-function cartaJugador(p, { res = p.res, arriba = '', derecha = '', libero = false, malus = false, acc = null, clases = '', attrs = '' } = {}) {
+// Dos formatos: la carta simplificada (en la cancha) y la carta completa (formación, plantel y banquillo)
+const ORDEN_STATS = [['saque', 'SAQ'], ['recepcion', 'REC'], ['armado', 'ARM'], ['ataque', 'ATQ'], ['bloqueo', 'BLQ'], ['defensa', 'DEF']];
+const COLOR_ROL = { Libero: 'Libero', Armador: 'Armador', Punta: 'Punta', Central: 'Central', Opuesto: 'Opuesto' };
+// Número de colección: Palmares 001-019 y rivales desde el 020
+const numeroCarta = p => String(Number(p.id.replace(/\D/g, '')) + (p.id.startsWith('r') ? 19 : 0)).padStart(3, '0');
+
+function cartaJugador(p, { res = p.res, arriba = '', derecha = '', libero = false, malus = false, acc = null, completa = false, clases = '', attrs = '' } = {}) {
   const n = calcularNum(p), est = estadoRes(res);
   if (tienePasiva(p, 'Estable') && res >= 30 && res < 60) est.pen = '';
-  const stats = [['ataque', 'ATQ'], ['defensa', 'DEF'], ['saque', 'SAQ'], ['bloqueo', 'BLQ'], ['armado', 'ARM'], ['recepcion', 'REC']].map(([k, nombre]) => {
-    const v = p[k];
-    if (acc?.stat !== k || v == null) return `<span>${nombre}<b>${v ?? '—'}</b></span>`;
-    return `<span class="stat-on">${nombre}<b>${v}<small> ${signo(mod(v))}</small></b></span>`;
+  const stats = ORDEN_STATS.map(([k, nombre]) => {
+    const v = p[k], on = acc?.stat === k && v != null;
+    return `<span class="${on ? 'stat-on' : ''}">${nombre}<b><i>${v ?? '—'}</i>${on ? `<small> ${signo(mod(v))}</small>` : ''}</b></span>`;
   }).join('');
-  return `<div ${attrs} class="carta-j ${libero ? 'libero' : ''} ${clases}"><div class="cj">
+  const rol = p.rol === 'Libero' ? 'Líbero' : p.rol;
+  const nombre = `${p.nombre}${malus ? ' <span style="color:#fb923c;">-1</span>' : ''}`;
+  const barra = `<div class="res-bar"><div class="res-fill" style="width:${Math.min(100, res)}%; background:${est.col};"></div></div>`;
+  const energia = `<div class="res-txt"><span>${est.txt}${est.pen}</span><span>${res}%</span></div>`;
+  const accion = acc ? `<div class="accion-tag ${acc.click ? '' : 'info'}">${acc.texto}${acc.nota ? `<small>${acc.nota}</small>` : ''}</div>` : '';
+  const clase = `carta-j ${completa ? 'completa' : 'simple'} ${libero ? 'libero' : ''} ${clases}`;
+
+  if (completa) {
+    // tipoCarta, apodo e historia son opcionales: se pueden agregar a cada jugador en datos.js
+    const tipo = p.tipoCarta || 'Carta base';
+    const quien = p.apodo || (p.id.startsWith('r') ? 'Rival' : 'Palmares');
+    return `<div ${attrs} class="${clase}"><div class="cj">
+      <div class="cj-head">
+        <div class="cj-id"><div class="nombre">${nombre}</div><div class="cj-sub">${tipo} - ${quien}</div></div>
+        <div class="cj-media" title="Media"><b>${n}</b></div>
+      </div>
+      <div class="cj-foto">${retrato(p)}${arriba ? `<span class="cj-estado">${arriba}</span>` : ''}${accion}</div>
+      <div class="cj-energia" title="${est.txt}${est.pen}">${barra}<span>${res}%</span></div>
+      <div class="slot-stats">${stats}</div>
+      <div class="pasiva-tag" title="${p.pasiva}">Pasiva: ${p.pasiva}</div>
+      <div class="cj-pie"><span>${rol} - ${tipo}</span><span>No. ${numeroCarta(p)}/100</span></div>
+      <div class="cj-historia">${p.historia || 'Historia por escribir.'}</div>
+    </div></div>`;
+  }
+
+  return `<div ${attrs} class="${clase}"><div class="cj">
+    <div class="cj-zona"><span>${arriba}</span>${derecha ? `<span class="cj-saca">${derecha}</span>` : ''}</div>
     <div class="cj-head">
-      <div class="cj-id"><div class="nombre">${p.nombre}${malus ? ' <span style="color:#fb923c;">-1</span>' : ''}</div><div class="cj-rol">${p.rol === 'Libero' ? 'Líbero' : p.rol}</div></div>
-      <div class="cj-media">OVR<b style="color:${colorNum(n)};">${n}</b></div>
+      <div class="cj-id"><div class="nombre">${nombre}</div><span class="p-role ${COLOR_ROL[p.rol]}">${rol}</span></div>
+      <div class="cj-media" title="Media"><b style="color:${colorNum(n)};">${n}</b></div>
     </div>
-    <div class="cj-foto">${retrato(p)}${arriba ? `<span class="cj-zona">${arriba}</span>` : ''}${derecha ? `<span class="cj-saca">${derecha}</span>` : ''}${acc ? `<div class="accion-tag ${acc.click ? '' : 'info'}">${acc.texto}${acc.nota ? `<small>${acc.nota}</small>` : ''}</div>` : ''}</div>
+    <div class="cj-foto">${retrato(p)}${accion}</div>
     <div class="slot-stats">${stats}</div>
-    <div class="res-wrap">
-      <div class="res-bar"><div class="res-fill" style="width:${Math.min(100, res)}%; background:${est.col};"></div></div>
-      <div class="res-txt"><span>${est.txt}${est.pen}</span><span>${res}%</span></div>
-    </div>
+    <div class="res-wrap">${barra}${energia}</div>
     <div class="pasiva-tag" title="${p.pasiva}">★ ${p.pasiva}</div>
   </div></div>`;
 }
@@ -1189,7 +1217,7 @@ function renderSlot(slotObj, zonaNum, esRed, activo, esSacador, eqKey, malus) {
   const p = slotObj.player, acc = accionesActuales.get(p);
   const enCambio = fase === 4 && eqKey === 'palmares' && cambioPendiente !== null && !slotObj.esLibero;
   return cartaJugador(p, {
-    arriba: `Z${zonaNum}`, derecha: esSacador ? '🟡 SACA' : '', libero: slotObj.esLibero, malus, acc,
+    arriba: `Z${zonaNum} ${esRed ? 'Red' : 'Fondo'}`, derecha: esSacador ? '🟡 SACA' : '', libero: slotObj.esLibero, malus, acc,
     clases: `slot ${acc ? (acc.click ? 'elegible' : 'apoyo') : ''} ${esRed ? 'red' : ''} ${activo ? 'activo' : ''} ${esSacador ? 'sacador-slot' : ''} ${enCambio ? 'intercambio' : ''}`,
     attrs: `${acc?.click ? 'role="button" tabindex="0"' : ''} data-eq="${eqKey}" data-idx="${slotObj.realIdx}" data-zona="${zonaNum}"`
   });
@@ -1229,7 +1257,7 @@ function alternarBanquillo() {
 function renderBanquillo() {
   const panel = document.getElementById('banquillo-panel');
   if (panel.style.display === 'none') return;
-  const tarjeta = (p, estado) => cartaJugador(p, { arriba: estado });
+  const tarjeta = (p, estado) => cartaJugador(p, { completa: true, arriba: estado });
   panel.innerHTML = `<button type="button" class="sec mini" id="btn-cerrar-banquillo">✖ Cerrar</button><div style="font-size:12px; line-height:1.6;">${renderReglasPartido()}</div>` + ['palmares', 'rival'].map(k => {
     const eq = eqData[k], fuera = centralFuera(k);
     const lista = eq.banca.map(p => tarjeta(p, 'Suplente'));
@@ -1246,9 +1274,6 @@ function renderPartido() {
   document.getElementById('score-top').innerHTML =
     `<span>SET ${numSet} | Sets: ${pal.sets}-${riv.sets} | </span>` +
     `<span style="color:#60a5fa">${pal.nombre === 'Palmares' ? 'Tu equipo (Palmares)' : pal.nombre} ${pal.pts}</span> — <span style="color:#f87171">${riv.pts} ${riv.nombre}</span>`;
-  document.getElementById('nv-info').innerText = `Cambios ${riv.cambiosSet}/6 · Quím ${riv.quimica}`;
-  document.getElementById('pal-modo').innerText = marcaSaquePendiente ? '(Marca Saque)' : (pal.modoNatural ? '(Natural)' : '(Rotación)');
-  document.getElementById('nv-modo').innerText = marcaSaquePendiente ? '(Marca Saque)' : (riv.modoNatural ? '(Natural)' : '(Rotación)');
 
   const palMalus = (fase === 2 && ctxPunto.atqKey === 'palmares') ? (ctxPunto.malusArm1 || {}) : {};
   const rivMalus = (fase === 2 && ctxPunto.atqKey === 'rival') ? (ctxPunto.malusArm1 || {}) : {};
@@ -1264,7 +1289,7 @@ function renderPartido() {
   document.getElementById('pal-fondo').innerHTML = [4,5,0].map(i => renderSlot(palVis.slots[i], i+1, false, fase===1 && esSac(palVis, pal, sacaPalmares, i), esSac(palVis, pal, sacaPalmares, i), 'palmares', palMalus[palVis.slots[i].player.id])).join('');
   document.getElementById('pal-banca').innerHTML = renderBanca('palmares', palVis.liberoEnCancha, palVis.centralEnBanca) 
   const aviso = pal.cambiosSet >= 6 ? '🚫 Sin cambios' : fase !== 4 ? '' : cambioPendiente !== null ? '👆 Toca al titular que sale' : '⇄ Toca un suplente';
-  document.getElementById('pal-info').innerText = `${aviso ? aviso + ' · ' : ''}Cambios FIVB ${pal.cambiosSet}/6 · Quím ${pal.quimica}`;
+  document.getElementById('pal-info').innerText = aviso;
 
   document.querySelectorAll('.slot').forEach(el => {
     el.addEventListener('click', () => completarCambio(el.dataset.eq, Number(el.dataset.idx)));
@@ -1417,7 +1442,7 @@ function renderUltimasMejoras() {
 function renderPlantelInicio() {
   const cont = document.getElementById('plantel-inicio');
   if (!cont) return;
-  cont.innerHTML = poolPalmares.map(p => cartaJugador(p, { res: resMax(p) })).join('');
+  cont.innerHTML = poolPalmares.map(p => cartaJugador(p, { completa: true, res: resMax(p) })).join('');
 }
 
 document.getElementById('btn-sortear').addEventListener('click', sortearSaque);

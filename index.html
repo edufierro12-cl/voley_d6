@@ -3,19 +3,30 @@
 <head>
 <meta charset="UTF-8">
 <title>Vóley d6 — Palmares (Modo Historia)</title>
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 
 <div class="topbar">
-  <div>
+  <div class="marca">
     <h1>🏐 Vóley d6 — <span style="color:#60a5fa;">Palmares</span> · <span id="liga-top-nombre">Liga de Quilicura</span></h1>
     <div id="progresion" style="font-size:11.5px; color:var(--muted);">Progresión: Quilicura → San Bernardo → A3 → A2 → A1</div>
   </div>
-  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-    <button id="btn-modo-editor" type="button" class="sec mini" style="border:1px solid #f59e0b; color:#fbbf24;">🛠️ Modo Editor: OFF</button>
-    <span class="saque-pill" id="sacador-top">Saca: —</span>
+  <div class="marcador">
     <div class="score" id="score-top">Elige tu partido</div>
+    <span class="saque-pill" id="sacador-top">Saca: —</span>
+  </div>
+  <div class="botones-top">
+    <button id="btn-modo-editor" type="button" class="sec mini" style="border:1px solid #f59e0b; color:#fbbf24;">🛠️ Modo Editor: OFF</button>
+    <span class="salida solo-partido">
+      <button class="sec mini" id="btn-reload" type="button">← Volver a Ligas</button>
+      <span id="confirmar-salida">
+        <span id="salida-aviso">¿Seguro?</span>
+        <button class="peligro mini" id="btn-salir-si" type="button">Sí, salir</button>
+        <button class="sec mini" id="btn-salir-no" type="button">Cancelar</button>
+      </span>
+    </span>
+    <button class="sec mini solo-partido" id="btn-reglas" type="button">📘 Reglas d6</button>
   </div>
 </div>
 
@@ -81,73 +92,66 @@
 <!-- PANTALLA 2: PARTIDO -->
 <div id="match-screen">
   <div id="banquillo-panel" class="panel" style="display:none;"></div>
+  <div id="reglas-panel" class="panel" style="display:none;"></div>
 
   <div class="board">
-    <div class="panel court-wrap">
-      <div class="equipo">
-        <div class="eq-lado">
-          <div class="court-label">
-            <span><span class="badge-team badge-red" id="nv-badge">RIVAL</span> <span id="nv-modo" style="font-size:10px; color:#fbbf24;"></span></span>
-            <span id="nv-info">Química: 75 | Sacando: No</span>
-          </div>
-          <div class="banca-row" id="nv-banca"></div>
+    <!-- columna izquierda: banca rival, cancha y tu banca -->
+    <div class="col-cancha">
+      <div class="panel banca-box rival">
+        <div class="court-label">
+          <span><span class="badge-team badge-red" id="nv-badge">RIVAL</span> <span id="nv-modo" style="font-size:10px; color:#fbbf24;"></span></span>
+          <span id="nv-info"></span>
         </div>
-        <div class="eq-cartas">
-          <div class="cancha" id="nv-fondo"></div>
-          <div class="cancha" id="nv-red"></div>
-        </div>
+        <div class="banca-row" id="nv-banca"></div>
       </div>
-
-      <div class="net" title="RED"></div>
-
-      <div class="equipo">
-        <div class="eq-lado">
-          <div class="court-label">
-            <span><span class="badge-team badge-blue">PALMARES</span> <span id="pal-modo" style="font-size:10px; color:#fbbf24;"></span></span>
-            <span id="pal-info">Química: 82 | Sacando: Sí</span>
-          </div>
-          <div class="banca-row" id="pal-banca"></div>
+      <div class="cancha-arte court-wrap">
+        <div class="cancha fila-1" id="nv-fondo"></div>
+        <div class="cancha fila-2" id="nv-red"></div>
+        <div class="cancha fila-3" id="pal-red"></div>
+        <div class="cancha fila-4" id="pal-fondo"></div>
+      </div>
+      <div class="panel banca-box propia">
+        <div class="court-label">
+          <span><span class="badge-team badge-blue">PALMARES</span> <span id="pal-modo" style="font-size:10px; color:#fbbf24;"></span></span>
+          <span id="pal-info"></span>
         </div>
-        <div class="eq-cartas">
-          <div class="cancha" id="pal-red"></div>
-          <div class="cancha" id="pal-fondo"></div>
-        </div>
+        <div class="banca-row" id="pal-banca"></div>
       </div>
     </div>
 
-    <div class="panel lateral">
+    <!-- centro: fase, acciones y dados -->
+    <div class="panel centro">
       <div class="fase-banner">
-        <div>
-          <div class="fase-titulo" id="fase-titulo">FASE 0</div>
-          <div class="fase-desc" id="fase-desc">—</div>
-        </div>
-        <div class="salida">
-          <button class="sec mini" id="btn-reload" type="button">↺ Volver a Ligas</button>
-          <div id="confirmar-salida">
-            <span id="salida-aviso">¿Seguro?</span>
-            <button class="peligro mini" id="btn-salir-si" type="button">Sí, salir</button>
-            <button class="sec mini" id="btn-salir-no" type="button">Cancelar</button>
-          </div>
-        </div>
+        <div class="fase-titulo" id="fase-titulo">FASE 0</div>
+        <div class="fase-desc" id="fase-desc">—</div>
       </div>
+      <div id="acciones-jug"></div>
       <div class="accion-box">
         <button class="go" id="btn-fase" type="button">▶ Pasar al Saque</button>
-        <div id="accion-hint">👈 Toca un jugador iluminado</div>
+        <button class="sec" id="btn-quitar" type="button" disabled>✖ Quitar carta</button>
       </div>
+      <div id="dados-panel">
+        <div class="dados-titulo">DADOS d6 — CÁLCULO VERSUS</div>
+        <div id="dados-cuerpo"></div>
+      </div>
+    </div>
 
-      <strong style="display:block;">Registro de Jugadas (d6)</strong>
+    <div class="panel registro">
+      <strong>Registro de Jugadas (d6)</strong>
       <div id="log"></div>
+    </div>
 
-      <div style="margin-top:14px;">
+    <div class="panel mano-panel">
+      <div class="mano-cab">
         <strong id="mano-titulo">Mano de Palmares</strong>
+        <div class="mazo-stats" id="mazo-stats"></div>
+        <span class="mano-nota">Prep solo en <b>Fase 0</b> · cambiar (<b>×</b>) solo en el <b>1er turno del punto</b></span>
       </div>
-      <div class="mazo-stats" id="mazo-stats"></div>
-      <div style="font-size:11px; color:var(--muted); margin-top:2px;">Prep solo en <b>Fase 0</b>. Cambiar cartas (<b>×</b>) solo en <b>1er turno del punto</b>.</div>
       <div class="mano" id="mano"></div>
     </div>
   </div>
 </div>
 
-<script type="module" src="./js/app.js?v=9"></script>
+<script type="module" src="./js/app.js?v=10"></script>
 </body>
 </html>

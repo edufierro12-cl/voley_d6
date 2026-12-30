@@ -67,21 +67,21 @@ const GUIA = {
   saque: [
     { sel: '.sacador-slot', txt: tablaBonos },
     { sel: carta('Saque Dirigido'), hacer: true, txt: '<b>Toca «Saque Dirigido»</b>: suma +1 y obliga a recibir al peor receptor rival.' },
-    { sel: '.sacador-slot', hacer: true, txt: '<b>Toca a tu sacador</b> para sacar.' }
+    { sel: '.sacador-slot', tambien: '.btn-jugada', hacer: true, txt: '<b>Toca a tu sacador</b> para sacar.' }
   ],
   blq: [
-    { sel: '#log', txt: '¡Recepción perfecta del rival! Su ataque sale con <b>+2</b>. Ahora te toca bloquear.' },
+    { sel: '#dados-panel', txt: 'Aquí se ve el cálculo de cada jugada. ¡Recepción perfecta del rival! Su ataque sale con <b>+2</b>. Ahora te toca bloquear.' },
     { sel: carta('Bloqueo con la Cara'), hacer: true, txt: '<b>Toca «Bloqueo con la Cara»</b>: +2 al bloqueo si adivinas quién ataca (gasta más resistencia).' },
-    { sel: '.slot.elegible', hacer: true, txt: 'Su armador está en la red y puede pasar de segunda. <b>Tócalo para bloquearlo</b>: si aciertas, sumas +1.' }
+    { sel: '.slot.elegible', tambien: '.btn-jugada', hacer: true, txt: 'Su armador está en la red y puede pasar de segunda. <b>Tócalo para bloquearlo</b>: si aciertas, sumas +1.' }
   ],
   def: [
     { sel: carta('Defensa en Plancha'), hacer: true, txt: 'El balón pasó tu bloqueo. <b>Toca «Defensa en Plancha»</b>: +2 a la defensa.' },
     { sel: '#btn-fase', hacer: true, txt: '<b>Tira la defensa</b>. Quién defiende sale al azar y debe llegar al número que pide la jugada.' }
   ],
   atq: [
-    { sel: '#log', txt: '¡Defendiste! Ahora <b>contraatacas</b>. Si tu ataque supera al bloqueo por 4 o más, es punto directo.' },
+    { sel: '#dados-panel', txt: '¡Defendiste! Ahora <b>contraatacas</b>. Si tu ataque supera al bloqueo por 4 o más, es punto directo.' },
     { sel: '.carta.usable[data-tipo="Ataque"]', hacer: true, txt: '<b>Elige una carta de Ataque</b>, la que quieras.' },
-    { sel: '.slot.elegible', hacer: true, txt: '<b>Toca a un jugador iluminado</b> para rematar.' }
+    { sel: '.slot.elegible', tambien: '.btn-jugada', hacer: true, txt: '<b>Toca a un jugador iluminado</b> para rematar.' }
   ],
   banca: [
     { sel: '#btn-banquillo', hacer: true, txt: 'Ya tienes suplentes. <b>Pulsa «Ver»</b> para abrir tu banquillo.' },
@@ -90,7 +90,7 @@ const GUIA = {
 };
 
 // estas cosas nunca se bloquean: el globo, los dados y la salida
-const SIEMPRE = '#globo, #dados-capa, #escena, #btn-reload, #confirmar-salida';
+const SIEMPRE = '#globo, #escena, #btn-reload, #confirmar-salida';
 let vistos = new Set(), cola = [], abierto = null, paso = null;
 
 function quitarGlobo() {
@@ -126,13 +126,16 @@ function siguiente() {
 function enfocar() {
   if (!abierto) return;
   document.querySelectorAll('.tuto-foco').forEach(e => e.classList.remove('tuto-foco'));
-  abierto.style.visibility = document.getElementById('dados-capa') ? 'hidden' : '';
+  abierto.style.visibility = document.body.classList.contains('tirando') ? 'hidden' : '';
   const focos = [...document.querySelectorAll(paso.sel)];
   if (!focos.length) return siguiente();
   focos.forEach(e => e.classList.add('tuto-foco'));
   const rects = focos.map(e => e.getBoundingClientRect());
   const union = { left: Math.min(...rects.map(r => r.left)), top: Math.min(...rects.map(r => r.top)), right: Math.max(...rects.map(r => r.right)), bottom: Math.max(...rects.map(r => r.bottom)) };
   const libres = paso.libre ? [...document.querySelectorAll(paso.libre)].map(e => e.getBoundingClientRect()) : [];
+  // que tampoco tape los dados
+  const dados = document.getElementById('dados-panel')?.getBoundingClientRect();
+  if (dados?.width && !focos.some(e => e.id === 'dados-panel')) libres.push(dados);
   const w = abierto.offsetWidth, h = abierto.offsetHeight, M = 8, S = 16;
   const limite = (v, min, max) => Math.max(min, Math.min(v, max));
   const tapa = (x, y, r) => Math.max(0, Math.min(x + w, r.right) - Math.max(x, r.left)) * Math.max(0, Math.min(y + h, r.bottom) - Math.max(y, r.top));
@@ -156,7 +159,7 @@ function enfocar() {
 // Mientras hay un globo, solo se puede tocar lo que el globo pide
 function vigilar(ev) {
   if (!paso || ev.target.closest(SIEMPRE)) return;
-  const esAccion = paso.hacer && ev.target.closest(paso.sel);
+  const esAccion = paso.hacer && (ev.target.closest(paso.sel) || (paso.tambien && ev.target.closest(paso.tambien)));
   if (!esAccion && !(paso.hacer && paso.libre && ev.target.closest(paso.libre))) {
     ev.stopPropagation(); ev.preventDefault();
     abierto.classList.remove('llama'); void abierto.offsetWidth; abierto.classList.add('llama');
